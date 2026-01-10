@@ -1,0 +1,3118 @@
+\documentclass[a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[english, russian]{babel}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{geometry}
+\usepackage{array}
+
+\usepackage{amsmath}    % основные математические команды
+\usepackage{amssymb}    % математические символы
+\usepackage{amsfonts}   % математические шрифты
+\usepackage{bm}         % жирные математические символы
+\usepackage{mathtools}  % расширения для amsmath
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{floatrow}
+\usepackage{wrapfig}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\lstset{
+    language=C++,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{red},
+    backgroundcolor=\color{gray!10},
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    extendedchars=true,
+    inputencoding=utf8
+}
+
+
+
+\geometry{left=2cm, right=2cm, top=2cm, bottom=2cm}
+
+\begin{document}
+
+\newcommand{\grad}{\operatorname{grad}}
+
+
+\begin{titlepage}
+    \centering
+    
+    
+    {\normalsize
+    Федеральное государственное бюджетное образовательное \\
+    учреждение высшего образования \\
+    \vspace{0.2cm}
+    «НОВОСИБИРСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»
+    }
+    
+    \vspace{8.5cm}
+    
+    {\normalsize \bfseries Кафедра прикладной математики}
+    
+    \vspace{0.3cm}
+    
+    \vspace{1.5cm}
+    
+    {\Large \bfseries КУРСОВОЙ ПРОЕКТ}
+    
+    \vspace{0.3cm}
+    
+    {\normalsize по курсу}
+    
+    \vspace{0.3cm}
+    
+    {\Large \bfseries «Численные методы»}
+    
+    \vspace{2cm}
+    
+    \hspace*{0.5\textwidth}
+    \begin{tabular}{>{\bfseries}ll}
+    Группа: & ПМ-32 \\
+    & \\
+    Студент: & Кострикин Андрей Вячеславович \\
+    \end{tabular}
+    
+    
+    \vfill
+    
+    {\normalsize \bfseries Новосибирск \\ \the\year}
+    
+  \end{titlepage}
+  
+  
+  
+  \section{Постановка задачи}
+
+
+  $\textbf{Задание 90}$
+
+  Метод конечных элементов (МКЭ) для трёхмерной краевой задачи для уравнения эллиптического типа в декартовой системе координат. 
+  Базисные функции линейные на прямых призмах с четырёхугольным основанием (основание призмы в координатах $(x, y)$). 
+  Краевые условия всех типов. Коэффициент диффузии $\lambda$ --- кусочно-постоянная функция. Матрицу СЛАУ генерировать в разреженном строчном формате. 
+  Для решения СЛАУ использовать метод сопряжённых градиентов (МСГ) или метод обобщённых минимальных невязок (ЛОС) с неполной факторизацией.
+  \subsection{Решаемое уравнение, краевые условия и расчетная область}
+  
+  
+  Эллиптическая краевая задача для функции \( u \) определяется дифференциальным уравнением  
+  \begin{equation}
+    - \operatorname{div} \left( \lambda \grad u \right) + \gamma u = f, \tag{2.1}
+  \end{equation}  
+  заданным в некоторой области \( \Omega \) с границей  
+  \(
+  S = S_1 \cup S_2 \cup S_3,
+  \)
+  и краевыми условиями  
+  \[
+  u|_{S_1} = g, \tag{2.2} \\
+  \]
+  \[
+  \lambda \left. \frac{\partial u}{\partial n} \right|_{S_2} = \theta, \tag{2.2}
+  \]
+  
+
+\[
+\lambda \frac{\partial u}{\partial n} \bigg|_{S_3} + \alpha u \bigg|_{S_3} = \beta, \tag{2.3}
+\]
+
+в которых \( u \bigg|_{S_i} \) --- значение искомой функции \( u \) на границе \( S_i \), а
+$\frac{\partial u}{\partial n} \bigg|_{S_i}$ --- значение на  $S_i$ производной функции $u$ по направлению
+внешней нормали к поверхности \( S_i \), \( i = 1, 2, 3 \). Коэффициент \( \lambda \) в уравнении (2.1) часто называют коэффициентом диффузии.
+
+В декартовой системе координат {x,y} это уравнение может быть записано в виде
+\[ 
+- \frac{\partial}{\partial x} \Bigg( \lambda \frac{\partial u}{\partial x} \Bigg) 
+- \frac{\partial}{\partial y} \Bigg( \lambda \frac{\partial u}{\partial y} \Bigg) 
+- \frac{\partial}{\partial z} \Bigg( \lambda \frac{\partial u}{\partial z} \Bigg) 
++ \gamma u = f
+\]
+
+\section{Теоретическая часть}
+\subsection{Вариационная постановка в форме уравнения Галеркина}
+
+Уравнение можно также записать: \( R(u) = 0 \)
+
+\[
+R(u) = -\operatorname{div}(\lambda \cdot \grad(u)) + \gamma u - f
+\]
+
+Потребуем, чтобы невязка \( R(u) \) дифференциального уравнения была ортогональна некоторому пространству функций \( \vartheta \), которое мы будем называть пространством пробных функций, т.~е.
+
+\[
+\int_{\Omega} (-\operatorname{div}(\lambda \cdot \grad(u)) + \gamma u - f) v \, d\Omega = 0 \quad \forall v \in \Phi
+\]
+
+Преобразуем слагаемое \(\int_{\Omega} (-\operatorname{div}(\lambda \cdot \grad(u))) v \, d\Omega\) с использованием формул Грина:
+
+\[
+\int_{\Omega} \lambda \cdot \grad(u) \cdot \grad(v) \, d\Omega 
+- \int_{S_1} \lambda \frac{\partial u}{\partial n} v \, dS 
++ \int_{\Omega} (\gamma u - f) v \, d\Omega = 0 \quad \forall v \in \Phi
+\]
+
+Где \( S_1 \cup S_2 \cup S_3 \) --- границы, на которых заданы соответствующие краевые условия.
+Интегралы по границам \( S_2 \) и \( S_3 \) можно преобразовать, воспользовавшись краевыми условиями:
+
+\begin{equation}
+\int_{\Omega} \lambda \cdot \grad(u) \cdot \grad(v) \, d\Omega 
+- \int_{S_1} \lambda \frac{\partial u}{\partial n} v \, dS 
+- \int_{S_2} 0 \cdot v \, dS 
+- \int_{S_3} \beta (u - u_\beta) v \, dS
++ \int_{\Omega} (\gamma u - f) v \, d\Omega = 0 \quad \forall v \in \Phi
+\end{equation}
+
+Поскольку на границе \( S_1 \) краевыми условиями не определяется значение \( \lambda \frac{\partial u}{\partial n} \), слагаемое \(\int_{S_1} \lambda \frac{\partial u}{\partial n} v \, dS\) 
+следует исключить из уравнения, потребовав, чтобы пространство пробных функций \(\Phi\) содержало только функции, которые принимали бы нулевые значения на границе \( S_1 \).
+
+В качестве \(\Phi\) мы можем выбрать \( H_0^1 \).
+
+Таким образом, получаем вариационное уравнение вида:
+
+
+\begin{align*}
+&\int_{\Omega} \lambda \cdot \grad(u) \cdot \grad(v_0) \, d\Omega 
++ \int_{\Omega} \gamma u v_0 \, d\Omega 
++ \int_{S_3} \beta u v_0 \, dS = \\
+&= \int_{\Omega} f v_0 \, d\Omega 
++ \int_{S_2} \theta v_0 \, dS 
++ \int_{S_3} \beta u_\beta v_0 \, dS 
+\quad \forall v_0 \in H_0^1
+\end{align*}
+
+Получим аппроксимацию уравнения Галёркина на конечномерных подпространствах \( V_g^h \) и \( V_0^h \), аппроксимирующих исходные пространства \( H_g^1 \) и \( H_0^1 \):
+
+\begin{align*}
+&\int_{\Omega} \lambda \cdot \grad(u^h) \cdot \grad(v_0^h) \, d\Omega 
++ \int_{\Omega} \gamma u^h v_0^h \, d\Omega 
++ \int_{S_3} \beta u^h v_0^h \, dS = \\
+&= \int_{\Omega} f v_0^h \, d\Omega 
++ \int_{S_2} \theta v_0^h \, dS 
++ \int_{S_3} \beta u_\beta v_0^h \, dS 
+\quad \forall v_0^h \in V_0^h
+\end{align*}
+
+Поскольку любая функция \( v_0^h \in V_0^h \) может быть представлена в виде линейной комбинации
+\[
+v_0^h = \sum_{i \in N_0} q_i^v \Psi_i,
+\]
+вариационное уравнение эквивалентно следующей системе уравнений:
+
+\begin{multline*}
+\int_{\Omega} \lambda \cdot \grad(u^h) \cdot \grad(\Psi_i) \, d\Omega 
++ \int_{\Omega} \gamma u^h \Psi_i \, d\Omega 
++ \int_{S_3} \beta u^h \Psi_i \, dS = \\
+= \int_{\Omega} f \Psi_i \, d\Omega 
++ \int_{S_2} \theta \Psi_i \, dS 
++ \int_{S_3} \beta u_\beta \Psi_i \, dS 
+\quad \forall i \in N_0
+\end{multline*}
+
+Поскольку \( u^h \in V_g^h \), оно может быть представлено в виде линейной комбинации базисных функций пространства \( V_h \):
+\[
+u^h = \sum_{j=1}^n q_j \Psi_j
+\]
+
+
+
+подставляя в прошлое уравнение, получим СЛАУ для компонент \( q_j \) вектора весов \( q \) с индексами \( j \in N_0 \):
+
+\begin{multline*}
+\sum_{j=1}^n \left( \int_\Omega \lambda \cdot \grad(\Psi_j) \cdot \grad(\Psi_i) \, d\Omega 
++ \int_\Omega \gamma \Psi_j \Psi_i \, d\Omega 
++ \int_{S_3} \beta \Psi_j \Psi_i \, dS \right) q_j =\\ 
+= \int_\Omega f \Psi_i \, d\Omega +
++ \int_{S_2} \theta \Psi_i \, dS 
++ \int_{S_3} \beta u_\beta \Psi_i \, dS \quad i \in N_0
+\end{multline*}
+
+Поскольку исходная задача рассматривается в декартовой системе координат, то
+\[
+\grad(u) = \left( \frac{\partial u}{\partial x}, \frac{\partial u}{\partial y}, \frac{\partial u}{\partial z} \right),
+\]
+соответственно:
+\[
+\grad(u) \cdot \grad(v) = \frac{\partial u}{\partial x} \frac{\partial v}{\partial x} + \frac{\partial u}{\partial y} \frac{\partial v}{\partial y} + \frac{\partial u}{\partial z} \frac{\partial v}{\partial z}.
+\]
+
+Отсюда получаем:
+\begin{multline*}
+\sum_{j=1}^n \left( \int_\Omega \lambda \cdot \left( \frac{\partial \Psi_j}{\partial x} \frac{\partial \Psi_i}{\partial x} + \frac{\partial \Psi_j}{\partial y} \frac{\partial \Psi_i}{\partial y} + \frac{\partial \Psi_j}{\partial z} \frac{\partial \Psi_i}{\partial z} \right) dxdydz 
++ \int_\Omega \gamma \Psi_j \Psi_i \, dxdydz 
++ \int_{S_3} \beta \Psi_j \Psi_i \, dS \right) q_j =\\
+= \int_\Omega f \Psi_i \, dxdydz 
++ \int_{S_2} \theta \Psi_i \, dS 
++ \int_{S_3} \beta u_\beta \Psi_i \, dS \quad i \in N_0
+\end{multline*}
+
+\section{Конечноэлементная дискретизация}
+\subsection{Вариационная постановка}
+
+После перехода к вариационной постановке уравнение принимает интегральную форму:
+
+\[
+\int_{\Omega} \lambda \nabla u \cdot \nabla v \, d\Omega + \int_\Omega \gamma u v \, d\Omega= \int_{\Omega} fv \, d\Omega + \int_{\Gamma_2} q_0 v \, d\Gamma + \int_{\Gamma_3} \beta v \, d\Gamma - \int_{\Gamma_3} \alpha u v \, d\Gamma,
+\]
+
+где:
+\begin{itemize}
+    \item $\Omega$ --- расчётная область,
+    \item $\lambda$ --- коэффициент диффузии (задан кусочно-постоянно),
+    \item $f$ --- функция источников,
+    \item $v$ --- пробная функция, обнуляющаяся на границе с условиями Дирихле.
+\end{itemize}
+
+\subsection{Разбиение области}
+
+Область $\Omega$ разбивается на конечное число подобластей --- конечных элементов:
+\[
+\Omega = \bigcup_{e=1}^{N_e} \Omega_e,
+\]
+где $\Omega_e$~--- элемент (в нашем случае~--- прямая призма с четырёхугольным основанием).
+
+На каждом элементе $\Omega_e$ функция $u$ аппроксимируется линейной комбинацией базисных функций $\psi_i(x, y, z)$:
+\[
+  u^h(x, y, z) = \sum_{i=1}^{8} u_i \psi_i(x, y, z),
+  \]
+  где 
+  $u_i$ --- значение функции $u$ в узле $i$.
+  
+  \subsection{Альтернативное представление через локальные координаты}
+  Для прямой призмы с четырёхугольным основанием базисные функции могут быть построены через локальные координаты $(\xi, \eta, \zeta) \in [0,1]^3$. 
+  Введём 8 локальных базисных функций:
+  \begin{align*}
+    \psi_0(\xi, \eta, \zeta) &= (1 - \xi)(1 - \eta)(1 - \zeta) \\
+    \psi_1(\xi, \eta, \zeta) &= \xi(1 - \eta)(1 - \zeta) \\
+    \psi_2(\xi, \eta, \zeta) &= (1 - \xi)\eta(1 - \zeta) \\
+    \psi_3(\xi, \eta, \zeta) &= \xi\eta(1 - \zeta) \\
+    \psi_4(\xi, \eta, \zeta) &= (1 - \xi)(1 - \eta)\zeta \\
+    \psi_5(\xi, \eta, \zeta) &= \xi(1 - \eta)\zeta \\
+    \psi_6(\xi, \eta, \zeta) &= (1 - \xi)\eta\zeta\\
+    \psi_7(\xi, \eta, \zeta) &= \xi\eta\zeta
+  \end{align*}
+  
+  
+  Формула перевода локальных функций в глобальные:
+  % \begin{align*}
+    \[
+    x = \sum_{n = 0}^{7}  \psi_i(\xi, \eta, \zeta)\widehat{x_i}; \quad
+    y = \sum_{n = 0}^{7}  \psi_i(\xi, \eta, \zeta)\widehat{y_i}; \quad
+    z = \sum_{n = 0}^{7}  \psi_i(\xi, \eta, \zeta)\widehat{z_i}. 
+    \]
+
+    где $x_i, y_i, z_i$ --- значения функции в узлах.
+  % \end{align*}
+
+  
+  Каждая функция $\psi_i$ равна единице в соответствующем узле призмы и нулю в остальных узлах, что обеспечивает выполнение условий интерполяции. Нумерация функций выполняется в том же поярдке что и нумерация узлов в элементе.
+
+  
+\subsection{Сборка глобальной системы}
+
+После вычисления всех локальных матриц $K^{(e)}$ и векторов $F^{(e)}$ выполняется их сборка в глобальную систему:
+
+\[
+(K + M) \, U = F,
+\]
+
+где:
+\begin{itemize}
+    \item $K$ --- глобальная матрица жёсткости,
+    \item $M$ --- глобальная матрица масс,
+    \item $U$ --- вектор узловых значений функции $u$,
+    \item $F$ --- глобальный вектор правой части.
+\end{itemize}
+
+Сборка производится с учётом топологии сетки --- локальные индексы элементов преобразуются в глобальные индексы узлов.  
+Так как большинство элементов имеют общие вершины, глобальная матрица получается разреженной, поэтому используется строчный формат хранения.
+
+\subsection{Локальных матриц}
+
+Подставляя аппроксимацию $u^e$ и пробные функции $v^e$ в слабую форму, получаем локальную СЛАУ для элемента:
+
+\[
+(K^{(e)} + M^{(e)}) U^{(e)} = F^{(e)},
+\]
+
+где
+\begin{align*}
+K_{ij}^{(e)} &= \int_{\Omega_e} \lambda \nabla_{xyz} \psi_i \cdot \nabla_{xyz} \psi_j \, d\Omega, \\
+M_{ij}^{(e)} &= \int_{\Omega_e} \gamma \psi_i \cdot \psi_j \, d\Omega, \\
+F_i^{(e)} &= \int_{\Omega_e} f \psi_i \, d\Omega.
+\end{align*}
+
+Так как $\lambda$ и $\gamma$ --- постоянные на элементе функции, их можно вынести за знак интеграла.
+
+\subsection{Якобиан и преобразование координат}
+
+Чтобы перейти от интегрирования по глобальным координатам к локальным, используется матрица Якоби:
+
+\[
+J = \begin{pmatrix}
+\dfrac{\partial x}{\partial \xi} & \dfrac{\partial y}{\partial \xi} & \dfrac{\partial z}{\partial \xi} \\[1em]
+\dfrac{\partial x}{\partial \eta} & \dfrac{\partial y}{\partial \eta} & \dfrac{\partial z}{\partial \eta} \\[1em]
+\dfrac{\partial x}{\partial \zeta} & \dfrac{\partial y}{\partial \zeta} & \dfrac{\partial z}{\partial \zeta}
+\end{pmatrix},
+\]
+
+  и тогда:
+  \[
+  \nabla_{xyz} \psi_i = J^{-1} \nabla_{\xi\eta\zeta} \psi_i, \quad d\Omega = |J| \, d\xi \, d\eta \, d\zeta.
+  \]
+  Также введем метрический тензор $G = J^{-1} \cdot J^{-T}$:
+ \begin{gather*}
+  K_{ij}^{(e)} = \int_{\Omega_e} \lambda \nabla_{xyz} \psi_i \cdot \nabla_{xyz} \psi_j \, d\Omega, = \\
+   = \int_{\Omega_e} \lambda \left( (\nabla_{\xi\eta\zeta} \psi_i)^T \, G \,(\nabla_{\xi\eta\zeta} \psi_j) \right)\, d\Omega
+ \end{gather*}
+
+  \subsection*{Итоговые формулы:}
+\begin{gather*}
+K_{ij}^{(e)} = \int_{\Omega_e} \lambda \left( (\nabla_{\xi\eta\zeta} \psi_i)^T \, G \,(\nabla_{\xi\eta\zeta} \psi_j) \right)\, d\Omega, \\
+M_{ij}^{(e)} = \int_{\Omega_e} \gamma \psi_i \cdot \psi_j \, d\Omega, \\
+F_i^{(e)} = \int_{\Omega_e} f \psi_i \, d\Omega,
+\end{gather*}
+
+где $G = J^{-1}J^{-T}$. \\
+Интеграллы считаются методом Гаусса 2$\times$2$\times$2 матрицы жескости и вектора правой части, и 3$\times$3$\times$3 для матрицы масс, после чего результаты суммируются.
+
+
+\section{Учёт краевых условий}
+\subsection{Вторые и третье краевые условия}
+
+Вначале учитываются вторые и третьи краевые условия. Элементы матрицы и вектора правой части конечноэлементной СЛАУ представляют собой сумму объёмных и поверхностных интегралов:
+
+\[
+A_{ij} = A_{ij}^{\Omega} + A_{ij}^{S_3}, \quad b_i = b_i^{\Omega} + b_i^{S_2} + b_i^{S_3}.
+\]
+
+Слагаемые $A_{ij}^{S_3}$, $b_i^{S_2}$ и $b_i^{S_3}$ будем считать конечными элементами, размерность которых на единицу меньше размерности задачи. В нашей задаче эти элементы "--- грани. 
+Таким образом, поверхностные интегралы, так же как и объёмные, могут быть вычислены как сумма интегралов по конечным элементам меньшей размерности:
+
+\[
+A_{ij}^{S_3} = \int_{S_3} \beta \psi_j \psi_i \, dS = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta \psi_j \psi_i \, dS,
+\]
+
+\[
+b_i^{S_2} = \sum_{m=1}^{M^{S_2}} \int_{S_2^m} \theta \psi_i \, dS, \quad 
+b_i^{S_3} = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta u_\beta \psi_i \, dS,
+\]
+
+где $M^{S_2}, M^{S_3}$ --- количество граней, на которых заданы вторые и третьи краевые условия соответственно. Интеграллы считаются методом Гаусса 2$\times$2.
+
+\subsection{Учёт первых краевых условий}
+
+Учёт первых краевых условий, проводится после полной сборки глобальной матрицы и правой части (включая учёт естественных краевых условий — условий второго и третьего рода).
+Таким образом, фактически из сгенерированной СЛАУ должны быть исключены уравнения с теми номерами, которые являются номерами узлов, лежащих на границе с краевыми условиями первого рода, 
+а весам с этими номерами присвоены значения первого краевого условия в соответствующих узлах сетки. 
+На место исключенных уравнений нужно поставить уравнения вида \( q_i = u_g(x_i, y_i) \) (где \( (x_i, y_i) \) — координаты узла с глобальным номером \( i \), который лежит на границе с краевым условием первого рода), 
+т.~е. в матрице СЛАУ в \( i \)-й строке и \( i \)-м столбце на место диагонального элемента ставится единица, все недиагональные элементы этой строки и столбца обнуляются, \( i \)-й компоненте вектора правой части присваивается значение \( u_g(x_i, y_i) \)
+, а из $j$-й компоненты отнимается значение $A[j, i] * u_g$.
+
+\section{Структура программы}
+
+\subsection{Описание классов}
+\textbf{Node} — класс, представляющий узел сетки с координатами и индексом.\\
+Методы: получение координат и индекса узла.
+
+\textbf{Element} — класс, представляющий конечный элемент (шестигранник с 8 узлами). \\
+Методы: вычисление базисных функций и их градиентов в локальных координатах, вычисление Якобиана.
+
+\textbf{Grid} — класс, управляющий сеткой, содержащий узлы и элементы.\\
+Методы: генерация равномерной сетки, чтение сетки из файлов, создание топологии элементов.
+
+\textbf{Matrix} и \textbf{SparseMatrix} — классы для работы с плотными и разреженными матрицами.\\
+Методы: основные матричные операции, операции с разреженными матрицами в CSR формате.
+
+\textbf{LocalMatrix} и \textbf{GlobalMatrix} — классы для хранения и сборки локальных и глобальных матриц жёсткости и масс.\\
+Методы: заполнение локальных матриц, сборка глобальной системы уравнений.
+
+\textbf{FiniteFunctions} и производные классы \textbf{FiniteElementFunctions} и \textbf{FiniteBoundFunctions} — реализация базисных функций.\\
+Методы: вычисление значений и градиентов базисных функций.
+
+\textbf{Bound} — класс для представления граней элементов с краевыми условиями.\\
+Методы: вычисление Якобиана на границах, определение типов границ.
+
+\textbf{System} — главный класс, осуществляющий решение задачи.\\
+Методы: сборка глобальной системы, учёт краевых условий, решение СЛАУ методом сопряжённых градиентов, вывод результата.
+
+Программа использует линейные базисные функции на прямых призмах с четырёхугольным основанием, численное интегрирование по Гауссу, разреженное хранение матрицы в CSR формате и решает СЛАУ методом сопряжённых градиентов.
+
+\subsection{Форматы хранения данных}
+
+\textbf{Формат хранения узлов:} Файл содержит в первой строке число $N$ — общее количество узлов сетки, после чего в каждой из следующих $N$ строк записаны три числа с плавающей точкой — координаты $x$, $y$, $z$ соответствующего узла.
+
+\textbf{Формат хранения элементов:} Файл содержит в первой строке число $M$ — общее количество конечных элементов, после чего в каждой из следующих $M$ строк записаны 9 чисел: 8 индексов узлов, образующих элемент (в глобальной нумерации), и номер области, к которой принадлежит элемент.
+
+\textbf{Формат хранения краевых условий:} Для каждого типа краевых условий создаётся отдельный файл (\texttt{boundary\_conditions\_1.txt}, \texttt{boundary\_conditions\_2.txt}, \texttt{boundary\_conditions\_3.txt}). Файл начинается с числа $K$ — количества граней, на которых задано соответствующее краевое условие, после чего в каждой из следующих $K$ строк записаны 5 значений: 4 индекса узлов грани и номер области, к которой принадлежит грань.
+
+\subsection{Функции коэффициентов и правой части}
+
+В файле \texttt{area\_functions.cpp} определены функции, задающие коэффициенты дифференциального уравнения и краевых условий в зависимости от номера области (area) и пространственных координат.
+
+\textbf{Функция getRightPart} — задаёт правую часть уравнения ($f$) в зависимости от координат точки.
+
+\textbf{Функция lambda} — задаёт коэффициент диффузии ($\lambda$) в зависимости от номера области.
+
+\textbf{Функция gamma} — задаёт коэффициент при нестационарном члене ($\gamma$) в зависимости от номера области.
+
+\textbf{Функция g} — задаёт значения краевых условий первого рода ($u|_{S_1} = g$) в зависимости от номера области и координат точки. Различные значения заданы для областей с номерами от 1 до 6.
+
+\textbf{Функция teta} — задаёт значения краевых условий второго рода ($\lambda \frac{\partial u}{\partial n} |_{S_2}= \theta$) в зависимости от номера области и координат точки. Различные значения заданы для областей с номерами от 1 до 6.
+
+\textbf{Функция alpha} — задаёт коэффициент $\alpha$ в краевых условиях третьего рода ($\lambda \frac{\partial u}{\partial n}|_{S_3} + \alpha u |_{S_3}= \beta$).
+
+\textbf{Функция beta} — задаёт коэффициент $\beta$ в краевых условиях третьего рода.
+
+
+\section{Тестирование программы}
+\subsection{Тесты на работоспособность}
+\(div\, grad\, u = f\) \\
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{0em}
+    \includegraphics[width=\linewidth]{pictures/plot_1.png}
+    \label{fig:mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = xy\ (z = 0)$ \\[5pt]
+        $u|_{s_2} = xy + y + x\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = y + yz + z\ (x = 1)$ \\[5pt]
+        $u|_{s_5} = xz\ (y = 0)$ \\[5pt]
+        $u|_{s_6} = x + z + xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:nodes}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{cccc}
+        \toprule
+        n & q & $q*$ & $q-q* $ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        3 & 1 & 1 & 0.00E+00 \\[5pt]
+        4 & 0 & 0 & 0.00E+00 \\[5pt]
+        5 & 1 & 1 & 0.00E+00 \\[5pt]
+        6 & 1 & 1 & 0.00E+00 \\[5pt]
+        7 & 3 & 3 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+    \label{tab:nodes}
+\end{minipage}
+
+  \vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+6 
+1 0 1 2 3 1  
+1 0 2 4 6 2  
+1 4 5 6 7 3  
+1 0 3 5 7 4  
+1 0 1 4 5 5  
+1 2 3 6 7 6
+\end{verbatim}
+\end{minipage}
+  \vspace{1em}\\
+\noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
+
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_2.png}
+    \label{fig:test_mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = xy\ (z = 0)$ \\[5pt]
+        $u|_{s_2} = xy + y + x\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = y + yz + z\ (x = 1)$ \\[5pt]
+        $u|_{s_5} = xz\ (y = 0)$ \\[5pt]
+        $u|_{s_6} = x + z + xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
+        24 & 1 & 1 & 0.00E+00 \\[5pt]
+        25 & 2 & 2 & 0.00E+00 \\[5pt]
+        26 & 3 & 3 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+    \label{tab:test_solution}
+\end{minipage}
+
+\vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+24
+0 1 3 4 1
+1 2 4 5 1
+3 4 6 7 1
+4 5 7 8 1
+...
+\end{verbatim}
+\end{minipage}
+
+
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_2.png}
+    \label{fig:test_mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = xy\ (z = 0)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_2} = x + y\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = y + yz + z\ (x = 1)$ \\[5pt]
+        $u|_{s_5} = xz\ (y = 0)$ \\[5pt]
+        $u|_{s_6} = x + z + xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
+        24 & 1 & 1 & 0.00E+00 \\[5pt]
+        25 & 2 & 2 & 0.00E+00 \\[5pt]
+        26 & 3 & 3 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+\end{minipage}
+\vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+20
+0 1 3 4 1
+1 2 4 5 1
+3 4 6 7 1
+4 5 7 8 1
+0 3 9 12 3
+3 6 12 15 3
+...
+\end{verbatim}
+  \label{tab:first_boundary}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.6\textwidth}
+  boundary\_conditions\_2.txt:
+\begin{verbatim}
+4
+18 19 21 22 2
+19 20 22 23 2
+21 22 24 25 2
+22 23 25 26 2
+\end{verbatim}
+\end{minipage}
+
+
+  \vspace{3em}
+
+\noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
+
+\noindent
+\begin{minipage}[t]{0.35\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_3.png}
+    \label{fig:test_mesh_3}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $-\lambda\ xy + \alpha u|_{s_1} = \beta\ (z = 0)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_2} = xy\ (z = 2)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_3} = -yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = 2yz\ (x = 2)$ \\[5pt]
+        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
+        $u|_{S_6} = 2xz\ (y = 2)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary_3}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{2.96em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        3 & 2.38e-16 & 0 & 2.38e-16 \\[5pt]
+        4 & 5.57e-17 & 0 & 5.57e-17 \\[5pt]
+        5 & 0 & 0 & 0.00E+00 \\[5pt]
+        6 & 0 & 0 & 0.00E+00 \\[5pt]
+        7 & 0 & 0 & 0.00E+00 \\[5pt]
+        8 & 0 & 0 & 0.00E+00 \\[5pt]
+        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
+        24 & -5.56e-16 & 0 & 5.56e-16 \\[5pt]
+        25 & 2 & 2 & 0.00E+00 \\[5pt]
+        26 & 4 & 4 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+\end{minipage}
+\vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+12
+2 5 11 14 4
+5 8 14 17 4
+11 14 20 23 4
+14 17 23 26 4
+0 1 9 10 5
+1 2 10 11 5
+...
+\end{verbatim}
+  \label{tab:first_boundary_3}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_2.txt:
+\begin{verbatim}
+8
+18 19 21 22 2
+19 20 22 23 2
+21 22 24 25 2
+22 23 25 26 2
+0 3 9 12 3
+3 6 12 15 3
+9 12 18 21 3
+12 15 21 24 3
+\end{verbatim}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_3.txt:
+\begin{verbatim}
+4
+0 1 3 4 1
+1 2 4 5 1
+3 4 6 7 1
+4 5 7 8 1
+\end{verbatim}
+\end{minipage}
+
+
+  \vspace{2em}
+
+\noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
+\vspace{1em}\\
+\noindent
+Тест для 
+\(\lambda = 0.0, \
+\gamma = 5.0:
+\)\\
+\noindent
+\begin{minipage}[t]{0.35\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_3.png}
+    \label{fig:test_mesh_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $-\lambda \ xy + \alpha u|_{s_1} = \beta\ (z = 0)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_2} = xy\ (z = 2)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_3} = -yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = 2yz\ (x = 2)$ \\[5pt]
+        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
+        $u|_{S_6} = 2xz\ (y = 2)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        3 & -7.64e-18 & 0 & 7.64e-18 \\[5pt]
+        4 & 5.57e-17 & 0 & 5.57e-17 \\[5pt]
+        5 & 0 & 0 & 0.00E+00 \\[5pt]
+        6 & 0 & 0 & 0.00E+00 \\[5pt]
+        7 & -5.56e-16 & 0 & 5.56e-16 \\[5pt]
+        8 & 0 & 0 & 0.00E+00 \\[5pt]
+        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
+        24 & 2 & 2 & 0.00E+00 \\[5pt]
+        25 & 4 & 4 & 0.00E+00 \\[5pt]
+        26 & 8 & 8 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+\end{minipage}
+\vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+12
+2 5 11 14 4
+5 8 14 17 4
+11 14 20 23 4
+14 17 23 26 4
+0 1 9 10 5
+1 2 10 11 5
+...
+\end{verbatim}
+  \label{tab:first_boundary_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_2.txt:
+\begin{verbatim}
+8
+0 3 9 12 3
+3 6 12 15 3
+9 12 18 21 3
+12 15 21 24 3
+6 7 15 16 6
+7 8 16 17 6
+15 16 24 25 6
+16 17 25 26 6
+\end{verbatim}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  boundary\_conditions\_3.txt:
+\begin{verbatim}
+4
+18 19 21 22 2
+19 20 22 23 2
+21 22 24 25 2
+22 23 25 26 2
+\end{verbatim}
+\end{minipage}
+
+\subsection{Тест на четырехугольное основание}
+$u = xyz$\\
+\noindent
+\begin{minipage}[t]{0.35\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_4.png}
+    \label{fig:test_mesh_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = 0\ (z = 0)$ \\[5pt]
+        $u|_{s_2} = yz\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = y^2z\ (y = x)$ \\[5pt]
+        $u|_{s_4} = yz(y+0.5)\ (y = x - 0.5)$ \\[5pt]
+        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
+        $u|_{S_6} = xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary_4}
+\end{minipage}
+\\
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/full_kriv_plot.png}
+    \label{fig:test_mesh_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.39\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        1 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        2 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        3 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        4 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        5 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        \vdots & \vdots & \vdots & \vdots \\[5pt]
+        23 &     0.500 &          0.500 &       0.00e+00\\[5pt]
+        24 &     1.000 &          1.000 &       0.00e+00\\[5pt]
+        25 &     1.250 &          1.250 &       0.00e+00\\[5pt]
+        26 &     1.500 &          1.500 &       0.00e+00\\[5pt]
+        
+
+        \bottomrule
+    \end{tabular}    
+    \vspace{0.5em}
+\end{minipage}    
+\vspace{2em}
+
+
+
+
+\pagebreak
+
+
+\subsection{Тесты на порядок аппроксимации}
+Функция: $-div\ grad \ u + u = f$\\
+Для трилинейного базиса порядок аппроксимации равен 1.\\
+\noindent
+\begin{minipage}[t]{0.35\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_2.png}
+    \label{fig:test_mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.45\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = 0\ (z = 0)$ \\[5pt]
+        $u|_{s_2} = xy\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = 0\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = yz\ (x = 1)$ \\[5pt]
+        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
+        $u|_{s_6} = xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary}
+\end{minipage}
+
+\begin{minipage}[t]{0.45\textwidth}
+  $u = xyz$ 
+  \vspace{3pt}
+
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+   0 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   1 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   2 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   3 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   4 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   5 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   6 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   7 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   8 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   9 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  10 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  11 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  12 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  13 &     0.125 &          0.125 &       0.00e+00\\[4pt]
+  14 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  15 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  16 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  17 &     0.500 &          0.500 &       0.00e+00\\[4pt]
+  18 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  19 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  20 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  21 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  22 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  23 &     0.500 &          0.500 &       0.00e+00\\[4pt]
+  24 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  25 &     0.500 &          0.500 &       0.00e+00\\[4pt]
+  26 &     1.000 &          1.000 &       0.00e+00\\[4pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_solution}
+\end{minipage}
+\hfill
+\noindent
+\begin{minipage}[t]{0.45\textwidth}
+    $u = x^2y^2z^2$ 
+      \vspace{3pt}
+
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+   0 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   1 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   2 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   3 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   4 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   5 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   6 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   7 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   8 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   9 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  10 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  11 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  12 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  13 &     0.029 &          0.016 &       1.31e-02\\[4pt]
+  14 &     0.062 &          0.062 &       0.00e+00\\[4pt]
+  15 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  16 &     0.062 &          0.062 &       0.00e+00\\[4pt]
+  17 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  18 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  19 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  20 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  21 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  22 &     0.062 &          0.062 &       0.00e+00\\[4pt]
+  23 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  24 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  25 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  26 &     1.000 &          1.000 &       0.00e+00\\[4pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_solution_2}
+\end{minipage}\\
+
+
+\section{Исследование порядка сходимости}
+
+
+\subsection{Общий случай для последовательности сеток}
+
+Для двух последовательных сеток с шагами $h_1$ и $h_2$ ($h_1 > h_2$) и соответствующими ошибками $E_1$ и $E_2$ порядок сходимости определяется как:
+\[
+p = \frac{\log(E_1 / E_2)}{\log(h_1 / h_2)}
+\]
+
+Для последовательности из $N$ сеток с шагами $h_k$ и ошибками $E_k$ ($k = 1, 2, \ldots, N$):
+\[
+p_k = \frac{\log(E_k / E_{k+1})}{\log(h_k / h_{k+1})}, \quad k = 1, 2, \ldots, N-1
+\]
+Средний порядок сходимости:
+\[
+p_{\text{avg}} = \frac{1}{N-1} \sum_{k=1}^{N-1} p_k
+\]
+
+\subsection{L²-норма ошибки}
+Для функции ошибки $e(\mathbf{x}) = u(\mathbf{x}) - u_h(\mathbf{x})$:
+\[
+\|e\|_{L^2(\Omega)} = \left( \int_\Omega |e(\mathbf{x})|^2  d\mathbf{x} \right)^{1/2}
+\]
+Дискретный аналог для МКЭ с использованием квадратурных формул:
+\[
+\|e\|_{L^2(\Omega)} \approx \left( \sum_{K \in \mathcal{T}_h} \sum_{q=1}^{n_q} w_q |e(\mathbf{x}_q)|^2 |\det J_K(\mathbf{x}_q)| \right)^{1/2}
+\]
+где:
+\begin{itemize}
+    \item $K$ — конечный элемент
+    \item $n_q$ — количество точек квадратуры
+    \item $w_q$ — вес точки квадратуры
+    \item $\mathbf{x}_q$ — физические координаты точки квадратуры
+    \item $J_K$ — матрица Якоби для отображения из эталонного элемента
+\end{itemize}
+
+\subsection{Решение задачи}
+Функция: $u = \sin(\pi x) + \sin(\pi y) + \sin(\pi z), \ x, y, z \in [0.01, 1.01]$\\
+Уравнение принимает вид: $-\Delta u - \pi ^ 2 u = 0$
+
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|c|c|}
+\hline
+ Сетка & Дисперсия погрешности  \\ \hline
+ $2\times2\times2$ & 5.0071203523856E-01 \\ \hline
+ $4\times4\times4$ & 1.3986261092973E-01 \\ \hline
+ $8\times8\times8$ & 3.6050243316881E-02 \\ \hline
+ $16\times16\times16$ & 9.0827936809529E-03 \\ \hline
+\end{tabular}
+\label{tab:error_table}
+\end{table}
+
+
+\noindent
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/shod1_plot.png}
+    \label{fig:mesh_1}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/shod2_plot.png}
+    \label{fig:mesh_2}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/shod3_plot.png}
+    \label{fig:mesh_3}
+\end{minipage}
+
+\begin{figure}[h]
+\centering
+\begin{minipage}{0.6\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{pictures/shod4_plot.png}
+    \label{fig:convergence}
+\end{minipage}
+\end{figure}
+
+\noindent
+Так как сетка каждый раз делится пополам, $h_{k+1} = h_k/2$, следовательно:
+\[
+\log_2\left(\frac{h_k}{h_{k+1}}\right) = 1
+\]
+Порядок сходимости вычисляется по формуле:
+\[
+p_k = \log_2(E_k / E_{k+1})
+\]
+Поэтому:
+\[
+p_1 = \log(E_1 / E_2) \approx 1.8399
+\]
+\[
+p_2 = \log(E_2 / E_3) \approx 1.9559
+\]
+\[
+p_3 = \log(E_3 / E_4) \approx 1.9888
+\]
+
+Средний порядок сходимости:
+\[
+p_{\text{avg}} = \frac{1.8399 + 1.9559 + 1.9888}{3} = 1.9282
+\]
+Что хорошо согласуется с теоретическим порядком аппроксимации, равным 2. 
+Также видно, что порядок сходимости возрастает с измельчением сетки, что указывает на корректную реализацию метода конечных элементов.
+
+\pagebreak
+
+\section{Текст программы}
+
+\subsection{main.cpp}
+\begin{lstlisting}
+#include <iostream>
+#include <vector>
+#include <string>
+
+#include "system.cpp"
+
+using namespace std;
+
+int main()
+{
+    Grid gr;
+    gr.refill(0.01, 1.01, 17,
+              0.01, 1.01, 17,
+              0.01, 1.01, 17);
+
+    System s(gr);
+    s.generateAllConditions({{1, 2, 3, 4, 5, 6}, {}, {}});
+    s.accountingConditions(gr);
+    s.solve(1e-14, 10000);
+    // s.printSolutionWithError(gr);
+    s.outputSolutionInFile("tests/solution.txt");
+    cout << setprecision(15) << s.compute_l2_error(gr);
+    return 0;
+}
+\end{lstlisting}
+
+\subsection{node.cpp}
+\begin{lstlisting}
+#pragma once
+#include <iostream>
+#include <string>
+#include <fstream>
+
+using namespace std;
+
+class Node
+{
+    int index;
+    vector<double> coordinate;
+public:
+
+    Node(int n_index, vector<double> coordinate) : index(n_index), coordinate(coordinate) {}
+
+    void print() const
+    {
+        cout << "Node " << index << ": (" << coordinate[0] << ", " << coordinate[1] << ", " << coordinate[2] << ")" << endl;
+    }
+    int get_index() const {
+        return index;
+    }
+    vector<double> get_coordinate() const {
+        return coordinate;
+    }
+};
+\end{lstlisting}
+\vspace{3em}
+\subsection{element.cpp}
+\begin{lstlisting}
+#pragma once
+#include <iostream>
+#include <vector>
+#include <bits/stdc++.h>
+
+#include "node.cpp"
+#include "matrix.cpp"
+#include "finite_functions.cpp"
+
+using namespace std;
+
+class Element
+{
+    int index;
+    int area;
+    vector<int> node_indices;
+    FiniteElementFunctions functions;
+
+public:
+    Element() : index(-1), node_indices(8, -1), area(-1) {}
+
+    Element(int idx, int area, int n1, int n2, int n3, int n4, int n5, int n6, int n7, int n8)
+        : index(idx), area(area), node_indices({n1, n2, n3, n4, n5, n6, n7, n8})
+    {
+        functions.set_global_numbers({n1, n2, n3, n4, n5, n6, n7, n8});
+    }
+
+    Element(int idx, int area, vector<int> n1)
+        : index(idx), area(area), node_indices(n1)
+    {
+        functions.set_global_numbers(n1);
+    }
+
+    Element(vector<int> n1)
+        : node_indices(n1) {}
+
+    void print() const
+    {
+        cout << "Element " << index << ": [";
+        for (size_t i = 0; i < node_indices.size(); ++i)
+        {
+            cout << node_indices[i];
+            if (i < node_indices.size() - 1)
+                cout << ", ";
+        }
+        cout << "]" << endl;
+    }
+
+    vector<int> get_node_indexes() const
+    {
+        return node_indices;
+    }
+
+    vector<double> grad_of_i_func(int i, double xi, double eta, double zeta) const
+    {
+        return functions.grad(i, {xi, eta, zeta});
+    }
+
+    double value_of_i_func(int i, double xi, double eta, double zeta) const
+    {
+        return functions.value(i, {xi, eta, zeta});
+    }
+
+    // Getter for element index
+    int get_index() const
+    {
+        return index;
+    }
+
+    int get_area() const
+    {
+        return area;
+    }
+
+    Matrix computeJacobi(const vector<Node> all_nodes, vector<double> point) const
+    {
+        vector<double> x_coord, y_coord, z_coord, coord(3);
+        //transfer coordinates to function
+        for (auto node : all_nodes)
+        {
+            if (count(node_indices.begin(), node_indices.end(), node.get_index()) > 0)
+            { // find required nodes in general grid
+                coord = node.get_coordinate();
+                x_coord.push_back(coord[0]);
+                y_coord.push_back(coord[1]);
+                z_coord.push_back(coord[2]);
+            }
+        }
+
+        FiniteElementFunctions x;
+        FiniteElementFunctions y;
+        FiniteElementFunctions z;
+        x.set_coefficients(x_coord);
+        y.set_coefficients(y_coord);
+        z.set_coefficients(z_coord);
+
+        Matrix J(3, 3);
+        // l -- function number
+        for (int l = 0; l < 8; l++)
+        {
+            J.add_vector_to_row(0, x.grad(l, point));
+            J.add_vector_to_row(1, y.grad(l, point));
+            J.add_vector_to_row(2, z.grad(l, point));
+        }
+        return J;
+    }
+};
+\end{lstlisting}
+
+\subsection{matrix.cpp}
+\begin{lstlisting}
+#pragma once
+#include <iostream>
+#include <cmath>
+#include <vector>
+#include <set>
+#include <fstream>
+
+using namespace std;
+
+class Matrix
+{
+public:
+    vector<vector<double>> data;
+
+    Matrix(int rows, int cols) : data(rows, vector<double>(cols, 0)) {}
+    Matrix(const vector<vector<double>> &input) : data(input) {}
+
+    // Access operators
+    vector<double> &operator[](int i) { return data[i]; }
+    const vector<double> &operator[](int i) const { return data[i]; }
+
+    int rows() const { return data.size(); }
+    int cols() const { return data.empty() ? 0 : data[0].size(); }
+    bool isSquare() const { return rows() == cols(); }
+
+    // Basic operations
+    Matrix operator+(const Matrix &other) const
+    {
+        Matrix result(rows(), cols());
+        for (int i = 0; i < rows(); i++)
+            for (int j = 0; j < cols(); j++)
+                result[i][j] = data[i][j] + other[i][j];
+        return result;
+    }
+
+    Matrix operator-(const Matrix &other) const
+    {
+        Matrix result(rows(), cols());
+        for (int i = 0; i < rows(); i++)
+            for (int j = 0; j < cols(); j++)
+                result[i][j] = data[i][j] - other[i][j];
+        return result;
+    }
+
+    Matrix operator*(const Matrix &other) const
+    {
+        Matrix result(rows(), other.cols());
+        for (int i = 0; i < rows(); i++)
+            for (int j = 0; j < other.cols(); j++)
+                for (int k = 0; k < cols(); k++)
+                    result[i][j] += data[i][k] * other[k][j];
+        return result;
+    }
+
+    Matrix operator*(double scalar) const
+    {
+        Matrix result(rows(), cols());
+        for (int i = 0; i < rows(); i++)
+            for (int j = 0; j < cols(); j++)
+                result[i][j] = data[i][j] * scalar;
+        return result;
+    }
+
+    friend Matrix operator*(double scalar, const Matrix &m)
+    {
+        return m * scalar;
+    }
+
+    // Transpose
+    Matrix transpose() const
+    {
+        Matrix result(cols(), rows());
+        for (int i = 0; i < rows(); i++)
+            for (int j = 0; j < cols(); j++)
+                result[j][i] = data[i][j];
+        return result;
+    }
+
+    // Determinant (recursively)
+    double determinant() const
+    {
+        int n = rows();
+        if (n == 1)
+            return data[0][0];
+        if (n == 2)
+            return data[0][0] * data[1][1] - data[0][1] * data[1][0];
+
+        double det = 0;
+        for (int j = 0; j < n; j++)
+        {
+            Matrix minor(n - 1, n - 1);
+            for (int i = 1; i < n; i++)
+            {
+                int col = 0;
+                for (int k = 0; k < n; k++)
+                {
+                    if (k != j)
+                        minor[i - 1][col++] = data[i][k];
+                }
+            }
+            det += (j % 2 ? -1 : 1) * data[0][j] * minor.determinant();
+        }
+        return det;
+    }
+
+    // Inverse matrix
+    Matrix inverse() const
+    {
+        int n = rows();
+        double det = determinant();
+        if (abs(det) < 1e-15)
+            throw runtime_error("Matrix is singular");
+
+        Matrix inv(n, n);
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                Matrix minor(n - 1, n - 1);
+                for (int k = 0; k < n; k++)
+                {
+                    if (k == i)
+                        continue;
+                    for (int l = 0; l < n; l++)
+                    {
+                        if (l == j)
+                            continue;
+                        minor[k > i ? k - 1 : k][l > j ? l - 1 : l] = data[k][l];
+                    }
+                }
+                inv[j][i] = ((i + j) % 2 ? -1 : 1) * minor.determinant() / det;
+            }
+        }
+        return inv;
+    }
+
+    // Helper methods
+    vector<double> getRow(int i) const { return data[i]; }
+    vector<double> getCol(int j) const
+    {
+        vector<double> col(rows());
+        for (int i = 0; i < rows(); i++)
+            col[i] = data[i][j];
+        return col;
+    }
+
+    void print() const
+    {
+        for (const auto &row : data)
+        {
+            for (double val : row)
+                cout << val << " ";
+            cout << endl;
+        }
+    }
+
+    // Add vector to matrix row
+    Matrix &add_vector_to_row(int row, const vector<double> &vec, double factor = 1.0)
+    {
+        for (int j = 0; j < cols() && j < vec.size(); j++)
+        {
+            data[row][j] += vec[j] * factor;
+        }
+        return *this;
+    }
+};
+
+class SparseMatrix
+{
+protected:
+    int n;
+    vector<double> values;   // non-zero values
+    vector<int> col_indices; // column indices
+    vector<int> row_ptr;     // row pointers
+
+public:
+    vector<double> operator*(const vector<double> &x) const
+    {
+        vector<double> result(n, 0.0);
+
+        for (int i = 0; i < n; ++i)
+        {
+            double sum = 0.0;
+            for (int j = row_ptr[i]; j < row_ptr[i + 1]; ++j)
+            {
+                sum += values[j] * x[col_indices[j]];
+            }
+            result[i] = sum;
+        }
+        return result;
+    }
+
+    // Multiply matrix by vector
+    void fast_multiply(const vector<double> &x, vector<double> &result) const
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            result[i] = 0.0;
+            for (int j = row_ptr[i]; j < row_ptr[i + 1]; ++j)
+            {
+                result[i] += values[j] * x[col_indices[j]];
+            }
+        }
+    }
+
+    double get(int i, int j) const
+    {
+        for (int k = row_ptr[i]; k < row_ptr[i + 1]; ++k)
+        {
+            if (col_indices[k] == j)
+            {
+                return values[k];
+            }
+        }
+        return 0.0;
+    }
+
+    // Method to output matrix
+    void print() const
+    {
+        cout << "Sparse Matrix " << n << "x" << n << ":" << endl;
+        cout << "Values: ";
+        for (double val : values)
+            cout << val << " ";
+        cout << endl;
+
+        cout << "Column indices: ";
+        for (int col : col_indices)
+            cout << col << " ";
+        cout << endl;
+
+        cout << "Row pointers: ";
+        for (int ptr : row_ptr)
+            cout << ptr << " ";
+        cout << endl;
+        // ofstream out("out.txt");
+
+        // Output as dense matrix for clarity
+        cout << "Dense representation:" << endl;
+        for (int i = 0; i < n; ++i)
+        {
+            for (int j = 0; j < n; ++j)
+            {
+                cout << get(i, j) << " ";
+            }
+            cout << endl;
+        }
+    }
+
+    void set_to(int i, int j, double value)
+    {
+        if (i < 0 || i >= n || j < 0 || j >= n)
+            throw out_of_range("Matrix indices out of range");
+
+        int pos = row_ptr[i];
+        while (pos < row_ptr[i + 1] && col_indices[pos] < j)
+            ++pos;
+        bool found = (pos < row_ptr[i + 1] && col_indices[pos] == j);
+
+        if (found && value != 0.0)
+        {
+            values[pos] = value;
+        }
+        else if (found)
+        {
+            values.erase(values.begin() + pos);
+            col_indices.erase(col_indices.begin() + pos);
+            for (int k = i + 1; k <= n; ++k)
+                --row_ptr[k];
+        }
+        else if (value != 0.0)
+        {
+            values.insert(values.begin() + pos, value);
+            col_indices.insert(col_indices.begin() + pos, j);
+            for (int k = i + 1; k <= n; ++k)
+                ++row_ptr[k];
+        }
+    }
+
+    void add_to(int i, int j, double value)
+    {
+        if (i < 0 || i >= n || j < 0 || j >= n)
+            throw out_of_range("Matrix indices out of range");
+
+        if (value == 0.0) return; // Do nothing if adding zero
+
+        int pos = row_ptr[i];
+        while (pos < row_ptr[i + 1] && col_indices[pos] < j)
+            ++pos;
+
+        if (pos < row_ptr[i + 1] && col_indices[pos] == j) {
+            // Element already exists, add new value to it
+            values[pos] += value;
+            // If result is zero, remove element (optional)
+            if (values[pos] == 0.0) {
+                values.erase(values.begin() + pos);
+                col_indices.erase(col_indices.begin() + pos);
+                for (int k = i + 1; k <= n; ++k)
+                    --row_ptr[k];
+            }
+        } else {
+            // Element does not exist, insert new one
+            values.insert(values.begin() + pos, value);
+            col_indices.insert(col_indices.begin() + pos, j);
+            for (int k = i + 1; k <= n; ++k)
+                ++row_ptr[k];
+        }
+    }
+
+    void zeroRow(int row)
+    {
+        if (row < 0 || row >= n)
+            return;
+
+        int count = row_ptr[row + 1] - row_ptr[row];
+        if (count <= 0)
+            return;
+
+        values.erase(values.begin() + row_ptr[row], values.begin() + row_ptr[row + 1]);
+        col_indices.erase(col_indices.begin() + row_ptr[row], col_indices.begin() + row_ptr[row + 1]);
+
+        for (int i = row + 1; i <= n; ++i)
+            row_ptr[i] -= count;
+    }
+
+    // Access to CSR format data
+    const vector<double> &getValues() const { return values; }
+    const vector<int> &getRowPtr() const { return row_ptr; }
+    const vector<int> &getColInd() const { return col_indices; }
+};
+\end{lstlisting}
+
+\subsection{finite\_functions.cpp}
+\begin{lstlisting}
+#pragma once
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace std;
+
+class LinearBasisFunction
+{
+    // ax+b=0
+    signed int a : 2;
+    signed int b : 2;
+    int global_number;
+
+    void set_a_b(int a_, int b_)
+    {
+        if (a_ < 2 && a_ > -2)
+            a = a_;
+        if (b_ < 2 && b_ > -2)
+            b = b_;
+    }
+
+public:
+    LinearBasisFunction(int a, int b, int global_number)
+        : global_number(global_number)
+    {
+        set_a_b(a, b);
+    }
+
+    double at(double x) const { return a * x + b; }
+    void set_global(int i) { global_number = i; }
+    int get_global() const { return global_number; }
+    double derivative(double x) const { return a; }
+};
+
+class FiniteFunctions
+{
+    vector<vector<LinearBasisFunction>> linear_functions;
+    vector<double> coefficients;
+
+public:
+    void add_basis_function(const vector<LinearBasisFunction> &basis_func, double coeff)
+    {
+        linear_functions.push_back(basis_func);
+        coefficients.push_back(coeff);
+    }
+    double value(int i, vector<double> point) const
+    {
+        if (i < 0 || i >= linear_functions.size())
+
+            throw out_of_range("Basis function index out of range");
+
+        const auto& basis = linear_functions[i];
+        if (point.size() != basis.size()) // Critical check
+        throw invalid_argument(
+            "Point dimension (" + to_string(point.size()) +
+            ") != basis dimension (" + to_string(basis.size()) + ")"
+        );
+
+
+        double res = 1.0;
+        for (int j = 0; j < linear_functions[0].size(); j++)
+            res *= linear_functions[i][j].at(point[j]);
+        return res;
+    }
+
+    double value_with_coef(vector<double> point) const
+    {
+        double result = 0.0;
+        for (size_t i = 0; i < linear_functions.size(); i++)
+            result += coefficients[i] * value(i, point);
+        return result;
+    }
+
+    // Set coefficients
+    void set_coefficients(const vector<double> &coeffs)
+    {
+        if (coeffs.size() != coefficients.size())
+
+            throw invalid_argument("Number of coefficients must match number of basis functions");
+
+        coefficients = coeffs;
+    }
+
+    vector<double> grad(int i, vector<double> point) const
+    {
+        vector<double> res;
+        double prod;
+        for (int j = 0; j < linear_functions[0].size(); j++)
+        {
+            prod = coefficients[i];
+            prod *= linear_functions[i][j].derivative(point[j]);
+            for (int k = 0; k < linear_functions[0].size(); k++)
+            {
+                if (j != k)
+                    prod *= linear_functions[i][k].at(point[k]);
+            }
+            res.push_back(prod);
+        }
+        ///(-(1 - eta)(1-zeta); -(1-xi)(1-eta) ; -(1-xi)(1-zeta))
+        return res;
+    }
+
+    void set_global_numbers(vector<int> nodes)
+    {
+        for (int i = 0; i < linear_functions.size(); i++)
+        {
+            linear_functions[i][0].set_global(nodes[i]);
+            // linear_functions[i][1].set_global(nodes[i]);
+            // linear_functions[i][2].set_global(nodes[i]);
+        }
+    }
+};
+
+class FiniteElementFunctions : public FiniteFunctions
+{
+public:
+    FiniteElementFunctions()
+    {
+
+        // Define one-dimensional basis functions
+        LinearBasisFunction phi0(-1, 1, -1); // 1-xi
+        LinearBasisFunction phi1(1, 0, -1);  // xi
+
+        // Create 8 three-dimensional basis functions
+        add_basis_function({phi0, phi0, phi0}, 1);
+        add_basis_function({phi1, phi0, phi0}, 1);
+        add_basis_function({phi0, phi1, phi0}, 1);
+        add_basis_function({phi1, phi1, phi0}, 1);
+        add_basis_function({phi0, phi0, phi1}, 1);
+        add_basis_function({phi1, phi0, phi1}, 1);
+        add_basis_function({phi0, phi1, phi1}, 1);
+        add_basis_function({phi1, phi1, phi1}, 1);
+    }
+};
+
+class FiniteBoundFunctions : public FiniteFunctions
+{
+public:
+    FiniteBoundFunctions()
+    {
+        // Define one-dimensional basis functions
+        LinearBasisFunction phi0(-1, 1, -1); // 1-xi
+        LinearBasisFunction phi1(1, 0, -1);  // xi
+
+        // Create 4 two-dimensional basis functions
+        add_basis_function({phi0, phi0}, 1);
+        add_basis_function({phi1, phi0}, 1);
+        add_basis_function({phi0, phi1}, 1);
+        add_basis_function({phi1, phi1}, 1);
+    }
+};
+
+\end{lstlisting}
+
+\subsection{grid.cpp}
+\begin{lstlisting}
+#pragma once
+#include <iostream>
+#include <fstream>
+#include <cmath>
+#include <vector>
+#include <iomanip>
+
+#include "element.cpp"
+
+using namespace std;
+
+class Grid
+{
+
+public:
+    int x_n, y_n, z_n;
+    vector<Node> nodes;
+    vector<Element> elements;
+
+    Grid() = default;
+
+    // Constructor with file loading
+    Grid(const string &nodes_file, const string &elements_file)
+    {
+        read_node(nodes_file);
+        read_elements(elements_file);
+    }
+
+    void read_node(const string &filename)
+    {
+        ifstream in(filename);
+        if (!in.is_open())
+            throw runtime_error("Could not open file: " + filename);
+
+        int n;
+        double x, y, z;
+        in >> n;
+        for (int i = 0; i < n; i++)
+        {
+            in >> x >> y >> z;
+            nodes.emplace_back(i, vector<double>{x, y, z});
+        }
+    }
+
+    void read_elements(const string &filename)
+    {
+        ifstream in(filename);
+        if (!in.is_open())
+            throw runtime_error("Could not open file: " + filename);
+
+        int n;
+        int node1, node2, node3, node4, node5, node6, node7, node8, area;
+        in >> n;
+        for (int i = 0; i < n; i++)
+        {
+            in >> node1 >> node2 >> node3 >> node4 >> node5 >> node6 >> node7 >> node8 >> area;
+            elements.emplace_back(i, area, vector<int>{node1, node2, node3, node4, node5, node6, node7, node8});
+        }
+    }
+    const Element &get_element(int i) const
+    {
+        return elements[i];
+    }
+
+    int get_num_elements() const
+    {
+        return elements.size();
+    }
+
+    int get_num_nodes() const
+    {
+        return nodes.size();
+    }
+
+    void print_grid() const
+    {
+        for (const Node &node : nodes)
+            node.print();
+    }
+
+    void print_elements() const
+    {
+        for (const Element element : elements)
+            element.print();
+    }
+
+    void generate_grid(const string &filename,
+                       double x_start, double x_end, int x_points,
+                       double y_start, double y_end, int y_points,
+                       double z_start, double z_end, int z_points)
+    {
+        ofstream out(filename);
+        if (!out.is_open())
+        {
+            throw runtime_error("Could not create file: " + filename);
+        }
+
+        double x_step = (x_end - x_start) / (x_points - 1);
+        double y_step = (y_end - y_start) / (y_points - 1);
+        double z_step = (z_end - z_start) / (z_points - 1);
+
+        int total_points = x_points * y_points * z_points;
+        out << total_points << endl;
+
+        // Generate in order: first all x for fixed y and z
+        for (int k = 0; k < z_points; k++)
+        {
+            double z = z_start + k * z_step;
+            for (int j = 0; j < y_points; j++)
+            {
+                double y = y_start + j * y_step;
+                for (int i = 0; i < x_points; i++)
+                {
+                    double x = x_start + i * x_step;
+                    out << setprecision(15) << x << " " << y << " " << z << endl;
+                }
+            }
+        }
+    }
+
+    void generate_elements_grid(const string &filename, int x_points, int y_points, int z_points)
+    {
+        ofstream out(filename);
+        if (!out.is_open())
+        {
+            throw runtime_error("Could not create file: " + filename);
+        }
+
+        out << (x_points - 1) * (y_points - 1) * (z_points - 1) << endl;
+
+        for (int k = 0; k < z_points - 1; k++)
+        {
+            for (int j = 0; j < y_points - 1; j++)
+            {
+                for (int i = 0; i < x_points - 1; i++)
+                {
+                    out << (i + j * x_points + k * x_points * y_points) << " " << (i + j * x_points + k * x_points * y_points) + 1 << " "
+                        << (i + j * x_points + k * x_points * y_points) + x_points << " " << (i + j * x_points + k * x_points * y_points) + 1 + x_points << " "
+                        << (i + j * x_points + k * x_points * y_points) + (x_points * y_points) << " " << (i + j * x_points + k * x_points * y_points) + (x_points * y_points) + 1 << " "
+                        << (i + j * x_points + k * x_points * y_points) + (x_points * y_points) + x_points << " " << (i + j * x_points + k * x_points * y_points) + 1 + (x_points * y_points) + x_points << " "
+                        << 1.0 << endl;
+                }
+            }
+        }
+    }
+    void refill(double x_start, double x_end, int x_points,
+                double y_start, double y_end, int y_points,
+                double z_start, double z_end, int z_points)
+    {
+        x_n = x_points;
+        y_n = y_points;
+        z_n = z_points;
+        generate_grid("tests/my_grid.txt",
+                      x_start, x_end, x_points,
+                      y_start, y_end, y_points,
+                      z_start, z_end, z_points);
+        generate_elements_grid("tests/elements.txt", x_points, y_points, z_points);
+        read_node("tests/my_grid.txt");
+        read_elements("tests/elements.txt");
+    }
+};
+\end{lstlisting}
+
+\subsection{bound.cpp}
+\begin{lstlisting}
+#pragma once
+#include <iostream>
+#include <cmath>
+#include <vector>
+#include <fstream>
+
+#include "node.cpp"
+#include "finite_functions.cpp"
+#include "matrix.cpp"
+
+using namespace std;
+
+class Bound
+{
+    vector<int> nodes_indices;
+    FiniteBoundFunctions functions;
+
+public:
+    uint8_t value;
+    enum Type
+    {
+        XI_CONST,
+        ETA_CONST,
+        ZETA_CONST
+    };
+    Type bound_type; // Field added to store type
+
+    Bound(int value) { set_value(value); }
+    Bound(vector<int> nodes) : nodes_indices(nodes) { set_value(0); }
+    Bound(vector<int> nodes, Type t) : nodes_indices(nodes), bound_type(t) { set_value(0); }
+    Bound(vector<int> nodes, int value, Type t) : nodes_indices(nodes), bound_type(t) { set_value(value); }
+
+    void set_value(int ent_type)
+    {
+        if (ent_type >= 0 && ent_type < 2)
+            value = ent_type;
+        else
+            value = 0;
+    }
+
+    void print() const
+    {
+        cout << "Bound: [";
+        for (size_t i = 0; i < nodes_indices.size(); ++i)
+        {
+            cout << nodes_indices[i];
+            if (i < nodes_indices.size() - 1)
+                cout << ", ";
+        }
+        cout << "]" << endl;
+    }
+
+    vector<int> get_node_indexes() const
+    {
+        return nodes_indices;
+    }
+
+    vector<double> grad_of_i_func(int i, double xi, double eta) const
+    {
+        return functions.grad(i, {xi, eta});
+    }
+
+    double value_of_i_func(int i, vector<double> point) const
+    {
+        return functions.value(i, point);
+    }
+
+    Matrix computeJacobi(const vector<Node>& all_nodes, vector<double> point) const
+    {
+
+        int xi1_axis, xi2_axis;
+        if (bound_type == Bound::XI_CONST)
+        { 
+            
+            xi1_axis = 1; xi2_axis = 2;
+        }
+        else if (bound_type == Bound::ETA_CONST)
+        { 
+            xi1_axis = 0; xi2_axis = 2;
+        }
+        else if (bound_type == Bound::ZETA_CONST)
+        { 
+            xi1_axis = 0; xi2_axis = 1;
+        }
+        vector<double> xi1_coord, xi2_coord, coord(2);
+        // transfer coordinates to function
+        for (auto node : all_nodes)
+        {
+            if (count(nodes_indices.begin(), nodes_indices.end(), node.get_index()) > 0)
+            { // find required nodes in general grid
+                coord = node.get_coordinate();
+                xi1_coord.push_back(coord[xi1_axis]);
+                xi2_coord.push_back(coord[xi2_axis]);
+            }
+        }
+
+        FiniteBoundFunctions xi1;
+        FiniteBoundFunctions xi2;
+        xi1.set_coefficients(xi1_coord);
+        xi2.set_coefficients(xi2_coord);
+
+        Matrix J(2, 2);
+        // l -- function number
+        for (int l = 0; l < 4; l++)
+        {
+            J.add_vector_to_row(0, xi1.grad(l, point));
+            J.add_vector_to_row(1, xi2.grad(l, point));
+        }
+        return J;
+    }
+};
+\end{lstlisting}
+
+\subsection{special\_matrix.cpp}
+\begin{lstlisting}
+#pragma once
+#include <iostream>
+#include <cmath>
+#include <vector>
+#include <set>
+#include <stdexcept>
+
+#include "grid.cpp"
+#include "area_functions.cpp"
+
+using namespace std;
+
+class LocalMatrix : public Matrix
+{
+    int index;
+
+public:
+    // Constructor for fixed-size local matrix
+    LocalMatrix(int index) : index(index), Matrix(8, 8) {}
+    LocalMatrix() : index(-1), Matrix(8, 8) {}
+
+    // Filling stiffness matrix for quadrilateral straight prism
+    void fillStiffnessMatrix(const Grid &grid,
+                             double lambda)
+    {
+        // Numerical integration (Gauss quadrature 2x2x2)
+        vector<double> gauss_points = {0.211324865405187, 0.7886751345948128}; // points for [0,1]
+        vector<double> weights = {0.5, 0.5};
+
+        // Get element by index
+        const Element &element = grid.elements[index];
+        for (double xi : gauss_points)
+        {
+            for (double eta : gauss_points)
+            {
+                for (double zeta : gauss_points)
+                {
+                    double weight = 0.125; // Change weight for other method
+
+                    // Calculate basis function gradients
+                    Matrix grad_psi_ref(8, 3);
+                    for (int ii = 0; ii < 8; ii++)
+                        grad_psi_ref[ii] = element.grad_of_i_func(ii, xi, eta, zeta);
+
+                    Matrix J_matrix = element.computeJacobi(grid.nodes, {xi, eta, zeta});
+
+                    // J_matrix.print();
+
+                    double detJ = J_matrix.determinant();
+
+                    Matrix invJ = J_matrix.inverse();
+
+                    Matrix G = invJ * invJ.transpose();
+
+                    // Matrix grad_psi_xyz = grad_psi_ref * invJ.transpose();
+
+                    // Calculate dot product matrix (8x8)
+                    // Matrix dot_products = grad_psi_xyz * grad_psi_xyz.transpose();
+                    Matrix dot_products = grad_psi_ref * G * grad_psi_ref.transpose();
+
+                    // Multiply by coefficient and add to data
+                    double factor = lambda * detJ * weight;
+                    for (int ii = 0; ii < 8; ii++)
+                        for (int jj = 0; jj < 8; jj++)
+                            data[ii][jj] += dot_products[ii][jj] * factor;
+                }
+            }
+        }
+    }
+
+    // Filling mass matrix
+    void fillMassMatrix(const Grid &grid,
+                        double gamma)
+    {
+        
+        const Element &element = grid.elements[index];
+        // Numerical integration (Gauss quadrature 2x2x2)
+        // 3-point quadrature for [0,1]
+        const vector<double> gauss_points = {
+            0.1127016653792583,
+            0.5,
+            0.8872983346207417};
+        const vector<double> w = {
+            5.0 / 18.0,
+            8.0 / 18.0,
+            5.0 / 18.0};
+
+        for (int i = 0; i < 3; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    // Points and weights for Gauss integration
+                    double xi = gauss_points[i];
+                    double eta = gauss_points[j];
+                    double zeta = gauss_points[k];
+                    double weight = w[i] * w[j] * w[k];
+
+                    Matrix J_matrix = element.computeJacobi(grid.nodes, {xi, eta, zeta});
+
+                    double detJ = J_matrix.determinant();
+
+                    // Gauss point basis function values
+                    vector<double> psi_values(8);
+                    for (int ii = 0; ii < 8; ii++)
+                        psi_values[ii] = element.value_of_i_func(ii, xi, eta, zeta);
+
+                    for (int ii = 0; ii < 8; ++ii)
+                        for (int jj = 0; jj < 8; ++jj)
+                            data[ii][jj] += gamma * psi_values[ii] * psi_values[jj] * weight * detJ;
+                }
+            }
+        }
+    }
+};
+
+class GlobalMatrix : public SparseMatrix
+{
+public:
+    GlobalMatrix(const Grid &grid)
+    {
+        n = grid.nodes.size();
+        build_matrix_portrait(grid);
+    }
+
+    int get_n() const { return n; }
+
+    void build_matrix_portrait(const Grid &grid)
+    {
+        // Temporary structure to store connections
+        vector<set<int>> connections(n);
+
+        // For each element add connections between its nodes
+        for (Element element : grid.elements)
+        {
+            auto nodes = element.get_node_indexes();
+            for (int i = 0; i < 8; i++)
+            {
+                for (int j = 0; j < 8; j++)
+                {
+                    connections[nodes[i]].insert(nodes[j]);
+                }
+            }
+        }
+
+        // Convert to CSR structure
+        row_ptr.resize(n + 1);
+        row_ptr[0] = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            row_ptr[i + 1] = row_ptr[i] + connections[i].size();
+        }
+
+        col_indices.resize(row_ptr[n]);
+        values.resize(row_ptr[n], 0.0);
+
+        // Fill col_indices
+        int idx = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            for (int col : connections[i])
+                col_indices[idx++] = col;
+        }
+    }
+    // Method to add local matrix to global matrix
+    void add_local_matrix(const LocalMatrix &local_mat, const vector<int> &global_indices)
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            int row = global_indices[i];
+            for (int j = 0; j < 8; ++j)
+            {
+                int col = global_indices[j];
+                double value = local_mat[i][j];
+
+                // Find position in global matrix
+                for (int k = row_ptr[row]; k < row_ptr[row + 1]; ++k)
+                    if (col_indices[k] == col)
+                    {
+                        values[k] += value;
+                        break;
+                    }
+            }
+        }
+    }
+    void assembleGlobalStiffness(const Grid &grid)
+    {
+        Element element;
+        double lambda_value;
+        for (int i = 0; i < grid.get_num_elements(); i++)
+        {
+            element = grid.elements[i];
+            lambda_value = lambda(element.get_area());
+            if (lambda_value == 0.0)
+                continue;
+
+            LocalMatrix lm(i);
+            lm.fillStiffnessMatrix(grid, lambda_value);
+            this->add_local_matrix(lm, element.get_node_indexes());
+        }
+    }
+
+    void assembleGlobalMass(const Grid &grid)
+    {
+        Element element;
+        double gamma_value;
+        for (int i = 0; i < grid.get_num_elements(); i++)
+        {
+            element = grid.elements[i];
+            gamma_value = gamma(element.get_area());
+            if (gamma_value == 0.0)
+                continue;
+
+            LocalMatrix lm(i);
+            lm.fillMassMatrix(grid, gamma_value);
+            this->add_local_matrix(lm, element.get_node_indexes());
+        }
+    }
+};
+\end{lstlisting}
+
+\subsection{area\_functions.cpp}
+\begin{lstlisting}
+#pragma once
+#include <iostream>
+#include <fstream>
+#include <vector>
+#include <string>
+#include <cmath>
+
+using namespace std;
+
+double true_function(vector<double> point)
+{
+    double x = point[0];
+    double y = point[1];
+    double z = point[2];
+    // f Formula:
+    return sin(M_PI * x) + sin(M_PI * y) + sin(M_PI * z);
+}
+
+double right_part(vector<double> point)
+{
+    double x = point[0];
+    double y = point[1];
+    double z = point[2];
+    // f Formula:
+    return 0;
+}
+
+double lambda(int i)
+{
+    switch (i)
+    {
+    case 1:
+        return 1.0;
+    default:
+        return 7.0;
+    }
+}
+
+double gamma(int i)
+{
+
+    return -M_PI * M_PI;
+}
+
+double g(int idx, vector<double> point)
+{
+    double x, y, z;
+    x = point[0];
+    y = point[1];
+    z = point[2];
+    switch (idx)
+    {
+    case 1:
+        return sin(M_PI * x) + sin(M_PI * y) + sin(M_PI * 0.01);
+    case 2:
+        return sin(M_PI * x) + sin(M_PI * y) + sin(M_PI * 1.01);
+    case 3:
+        return sin(M_PI * y) + sin(M_PI * z) + sin(M_PI * 0.01);
+    case 4:
+        return sin(M_PI * y) + sin(M_PI * z) + sin(M_PI * 1.01);
+    case 5:
+        return sin(M_PI * x) + sin(M_PI * z) + sin(M_PI * 0.01);
+    case 6:
+        return sin(M_PI * x) + sin(M_PI * z)  + sin(M_PI * 1.01);
+    default:
+        return 0;
+    }
+}
+
+double teta(int idx, vector<double> point)
+{
+    double x, y, z;
+    x = point[0];
+    y = point[1];
+    z = point[2];
+    switch (idx)
+    {
+    case 1:
+        return -1;
+    case 2:
+        return x * y;
+    case 3:
+        return -y * z + x * z;
+    case 4:
+        return 1;
+    case 5:
+        return 0;
+    case 6:
+        return 0;
+    default:
+        return 7;
+    }
+}
+// To matrix
+double alpha(int idx, vector<double> point)
+{
+    double x, y, z;
+    x = point[0];
+    y = point[1];
+    z = point[2];
+
+    return 1e20;
+}
+
+// To vector
+double beta(int idx, vector<double> point)
+{
+    double x, y, z;
+    x = point[0];
+    y = point[1];
+    z = point[2];
+    switch (idx)
+    {
+    case 1:
+        return -lambda(idx) * x * y;
+    case 2:
+        return lambda(idx) * 0 + alpha(idx, point) * x;
+    case 3:
+        return -1;
+    case 4:
+        return 1;
+    case 5:
+        return 0;
+    case 6:
+        return 0;
+    default:
+        return 7;
+    }
+}
+\end{lstlisting}
+
+\subsection{system.cpp}
+\begin{lstlisting}
+#pragma once
+#include <iostream>
+#include <set>
+#include <stdexcept>
+#include <string>
+
+#include "special_matrix.cpp"
+#include "bound.cpp"
+
+#define COLOR_RED "\033[31m"
+#define COLOR_GREEN "\033[32m"
+#define COLOR_RESET "\033[0m"
+
+using namespace std;
+
+class System
+{
+    int n;
+    int x_n, y_n, z_n;
+
+    GlobalMatrix gm;
+    vector<double> f;
+    vector<double> solution;
+
+public:
+    System(const Grid &gr) : gm(gr), n(gr.nodes.size()), f(n), solution(n)
+    {
+        x_n = gr.x_n;
+        y_n = gr.y_n;
+        z_n = gr.z_n;
+        gm.assembleGlobalStiffness(gr);
+        gm.assembleGlobalMass(gr);
+        assembleGlobalForceVector(gr);
+    }
+
+    void accountingConditions(const Grid &gr)
+    {
+        accountingSecondBoundaryConditions(gr);
+        accountingThirdBoundaryConditions(gr);
+        accountingFirstBoundaryConditions(gr);
+        // gm.print();
+        // printRightPart();
+    }
+
+    void solve(double tolerance = 1e-14, int max_iterations = 10000)
+    {
+        solution = solveConjugateGradient(tolerance, max_iterations);
+    }
+
+    void outputSolutionInFile(const string &filename)
+    {
+        ofstream out(filename);
+        if (!out.is_open())
+        {
+            throw runtime_error("Could not create file: " + filename);
+        }
+        for (double i : solution)
+            out << setprecision(15) << i << endl;
+    }
+
+    void printRightPart()
+    {
+        cout << endl;
+        for (auto i : f)
+            cout << i << " ";
+        cout << endl;
+    }
+
+    void printSolution()
+    {
+        for (auto i : solution)
+            cout << setprecision(15) << i << " ";
+        cout << endl;
+    }
+
+    void printSolutionWithError(const Grid &grid)
+    {
+        cout << "SOLUTION" << endl;
+        cout << setw(2) << "Node"
+             << setw(15) << "Numerical" << setw(15) << "Analytical"
+             << setw(10) << "Error" << endl;
+        cout << string(70, '-') << endl;
+
+        for (int i = 0; i < solution.size(); i++)
+        {
+            const Node &n = grid.nodes[i];
+            double AS = true_function(n.get_coordinate());
+            double error = fabs(solution[i] - AS);
+
+            if (error <= 1e-14)
+                error = 0;
+
+            cout << fixed << setw(4) << i << " &"
+                 << setw(10) << setprecision(3) << solution[i] << " &"
+                 << setw(15) << AS << " &";
+
+            char a = 92;
+            if (error == 0)
+                cout << COLOR_GREEN << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << a << a << "[5pt]" << endl;
+            else
+            {
+                cout << COLOR_RED << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << a << a << "[5pt]" << endl;
+            }
+        }
+    }
+    // Add method to class System:
+    double compute_l2_error(const Grid &grid) const
+    {
+        double error_sq = 0.0;
+        double volume = 0.0;
+
+        // 3-point quadrature for error calculation
+        const vector<double> gauss_points = {0.06943184420297371,
+                                             0.33000947820757187,
+                                             0.6699905217924281,
+                                             0.9305681557970263};
+        const vector<double> w = {0.17392742256872692,
+                                  0.32607257743127308,
+                                  0.32607257743127308,
+                                  0.17392742256872692};
+
+        for (const auto &element : grid.elements)
+        {
+            vector<double> x_coord, y_coord, z_coord, coord(3);
+
+            for (int node_index : element.get_node_indexes())
+            {
+                coord = grid.nodes[node_index].get_coordinate();
+                x_coord.push_back(coord[0]);
+                y_coord.push_back(coord[1]);
+                z_coord.push_back(coord[2]);
+            }
+
+            FiniteElementFunctions x;
+            FiniteElementFunctions y;
+            FiniteElementFunctions z;
+            x.set_coefficients(x_coord);
+            y.set_coefficients(y_coord);
+            z.set_coefficients(z_coord);
+            for (int i = 0; i < 4; i++)
+            {
+                for (int j = 0; j < 4; j++)
+                {
+                    for (int k = 0; k < 4; k++)
+                    {
+                        double xi = gauss_points[i];
+                        double eta = gauss_points[j];
+                        double zeta = gauss_points[k];
+                        double weight = w[i] * w[j] * w[k];
+
+                        // Exact solution
+                        double x_value = x.value_with_coef({xi, eta, zeta});
+                        double y_value = y.value_with_coef({xi, eta, zeta});
+                        double z_value = z.value_with_coef({xi, eta, zeta});
+                        double u_exact = true_function({x_value, y_value, z_value});
+
+                        // Numerical solution
+                        double u_num = 0.0;
+                        for (int ii = 0; ii < 8; ii++)
+                        {
+                            int node_idx = element.get_node_indexes()[ii];
+                            double psi = element.value_of_i_func(ii, xi, eta, zeta);
+                            u_num += solution[node_idx] * psi;
+                        }
+
+                        // Jacobian matrix and determinant
+                        Matrix J = element.computeJacobi(grid.nodes, {xi, eta, zeta});
+                        double detJ = fabs(J.determinant());
+
+                        double diff = u_exact - u_num;
+                        error_sq += diff * diff * weight * detJ;
+                        volume += weight * detJ;
+                    }
+                }
+            }
+        }
+        return sqrt(error_sq / volume);
+    }
+
+    vector<double> fillRightPart(const Grid &grid, int index)
+    {
+        vector<double> res(8);
+        if (right_part({1, 1, 1}) == 0.0)
+            return res;
+
+        const Element &element = grid.elements[index];
+
+        vector<double> x_coord, y_coord, z_coord, coord(3);
+
+        for (int node_index : element.get_node_indexes())
+        {
+            coord = grid.nodes[node_index].get_coordinate();
+            x_coord.push_back(coord[0]);
+            y_coord.push_back(coord[1]);
+            z_coord.push_back(coord[2]);
+        }
+
+        FiniteElementFunctions x;
+        FiniteElementFunctions y;
+        FiniteElementFunctions z;
+        x.set_coefficients(x_coord);
+        y.set_coefficients(y_coord);
+        z.set_coefficients(z_coord);
+        // Numerical integration (Gauss quadrature 2x2x2)
+        vector<double> gauss_points = {0.211324865405187, 0.788675134594813}; // points for [0,1]
+        vector<double> weights = {0.5, 0.5};
+        for (double xi : gauss_points)
+        {
+            for (double eta : gauss_points)
+            {
+                for (double zeta : gauss_points)
+                {
+                    // Points and weights for Gauss integration
+                    // double xi = gauss_points[i];
+                    // double eta = gauss_points[j];
+                    // double zeta = gauss_points[k];
+                    // To change weight for other method
+                    double weight = 0.125;
+
+                    // Gauss point basis function values
+                    vector<double> psi_values(8);
+                    for (int i = 0; i < 8; i++)
+                        psi_values[i] = element.value_of_i_func(i, xi, eta, zeta);
+
+                    double x_value = x.value_with_coef({xi, eta, zeta});
+                    double y_value = y.value_with_coef({xi, eta, zeta});
+                    double z_value = z.value_with_coef({xi, eta, zeta});
+
+                    Matrix J_matrix = element.computeJacobi(grid.nodes, {xi, eta, zeta});
+
+                    // J_matrix.print();
+
+                    double detJ = J_matrix.determinant();
+
+                    double f_val = right_part({x_value, y_value, z_value});
+                    for (int ii = 0; ii < 8; ++ii)
+                        res[ii] += f_val * psi_values[ii] * weight * detJ;
+                }
+            }
+        }
+        return res;
+    }
+
+    void assembleGlobalForceVector(const Grid &grid)
+    {
+        vector<double> local_force;
+        for (int i = 0; i < grid.elements.size(); i++)
+        {
+            local_force = fillRightPart(grid, i);
+
+            // Adding to global vector
+            const Element &element = grid.elements[i];
+            for (int j = 0; j < 8; j++)
+            {
+                int global_index = element.get_node_indexes()[j];
+                f[global_index] += local_force[j];
+            }
+        }
+    }
+
+    void accountingThirdBoundaryConditions(const Grid &grid)
+    {
+        ifstream in("tests/boundary_conditions_3.txt");
+        if (!in.is_open())
+            throw runtime_error("Could not open file: tests/boundary_conditions_3.txt");
+
+        int num_faces, area;
+        vector<int> nodes(4);
+        in >> num_faces;
+
+        for (int face_idx = 0; face_idx < num_faces; face_idx++)
+        {
+            in >> nodes[0] >> nodes[1] >> nodes[2] >> nodes[3] >> area;
+
+            Bound bound(nodes);
+            // Fill bound_type and value
+            determineFaceType(nodes, grid, bound);
+
+            vector<double> x_coord, y_coord, z_coord, coord(3);
+
+            for (int node_index : nodes)
+            {
+                coord = grid.nodes[node_index].get_coordinate();
+                x_coord.push_back(coord[0]);
+                y_coord.push_back(coord[1]);
+                z_coord.push_back(coord[2]);
+            }
+
+            FiniteBoundFunctions x;
+            FiniteBoundFunctions y;
+            FiniteBoundFunctions z;
+            x.set_coefficients(x_coord);
+            y.set_coefficients(y_coord);
+            z.set_coefficients(z_coord);
+
+            // Numerical integration (Gauss quadrature 2x2x2)
+            vector<double> gauss_points = {0.211324865405187, 0.788675134594813}; // points for [0,1]
+            vector<double> weights = {0.5, 0.5};
+
+            // To change weight for other method
+            double weight = 0.25;
+            for (double loc_xi2 : gauss_points)
+                for (double loc_xi1 : gauss_points)
+                {
+                    // Points and weights for Gauss integration
+                    // double xi = gauss_points[i];
+                    // double eta = gauss_points[j];
+
+                    vector<double> psi_values(4);
+                    // Correct
+                    //  Gauss point basis function values
+                    for (int i = 0; i < 4; i++)
+                        psi_values[i] = bound.value_of_i_func(i, {loc_xi1, loc_xi2});
+
+                    // Correct
+                    Matrix J_matrix = bound.computeJacobi(grid.nodes, {loc_xi1, loc_xi2});
+
+                    double detJ = J_matrix.determinant();
+
+                    // Correct
+                    double x_value = x.value_with_coef({loc_xi1, loc_xi2});
+                    double y_value = y.value_with_coef({loc_xi1, loc_xi2});
+                    double z_value = z.value_with_coef({loc_xi1, loc_xi2});
+
+                    double factor_m = alpha(area, {x_value, y_value, z_value}) * weight * abs(detJ);
+                    double factor_v = beta(area, {x_value, y_value, z_value}) * weight * abs(detJ);
+
+                    for (int ii = 0; ii < 4; ii++)
+                    {
+                        f[nodes[ii]] += psi_values[ii] * factor_v;
+                        for (int jj = 0; jj < 4; jj++)
+                            gm.add_to(nodes[ii], nodes[jj], psi_values[ii] * psi_values[jj] * factor_m);
+                    }
+                }
+        }
+    }
+
+    void accountingSecondBoundaryConditions(const Grid &grid)
+    {
+        ifstream in("tests/boundary_conditions_2.txt");
+        if (!in.is_open())
+            throw runtime_error("Could not open file: tests/boundary_conditions_2.txt");
+
+        int num_faces, area;
+        vector<int> nodes(4);
+        in >> num_faces;
+
+        for (int face_idx = 0; face_idx < num_faces; face_idx++)
+        {
+            in >> nodes[0] >> nodes[1] >> nodes[2] >> nodes[3] >> area;
+
+            Bound bound(nodes);
+            // Fill bound_type and value
+            determineFaceType(nodes, grid, bound);
+
+            vector<double> x_coord, y_coord, z_coord, coord(3);
+
+            for (int node_index : nodes)
+            {
+                coord = grid.nodes[node_index].get_coordinate();
+                x_coord.push_back(coord[0]);
+                y_coord.push_back(coord[1]);
+                z_coord.push_back(coord[2]);
+            }
+
+            FiniteBoundFunctions x;
+            FiniteBoundFunctions y;
+            FiniteBoundFunctions z;
+            x.set_coefficients(x_coord);
+            y.set_coefficients(y_coord);
+            z.set_coefficients(z_coord);
+
+            // Numerical integration (Gauss quadrature 2x2x2)
+            vector<double> gauss_points = {0.211324865405187, 0.788675134594813}; // points for [0,1]
+            vector<double> weights = {0.5, 0.5};
+
+            // To change weight for other method
+            double weight = 0.25;
+            for (double loc_xi2 : gauss_points)
+                for (double loc_xi1 : gauss_points)
+                {
+                    // Points and weights for Gauss integration
+                    // double xi = gauss_points[i];
+                    // double eta = gauss_points[j];
+
+                    vector<double> psi_values(4);
+                    // Correct
+                    //  Gauss point basis function values
+                    for (int i = 0; i < 4; i++)
+                        psi_values[i] = bound.value_of_i_func(i, {loc_xi1, loc_xi2});
+
+                    // Correct
+                    Matrix J_matrix = bound.computeJacobi(grid.nodes, {loc_xi1, loc_xi2});
+
+                    // J_matrix.print();
+                    double detJ = J_matrix.determinant();
+
+                    // Correct
+                    double x_value = x.value_with_coef({loc_xi1, loc_xi2});
+                    double y_value = y.value_with_coef({loc_xi1, loc_xi2});
+                    double z_value = z.value_with_coef({loc_xi1, loc_xi2});
+
+                    double factor = teta(area, {x_value, y_value, z_value}) * weight * abs(detJ);
+                    for (int ii = 0; ii < 4; ii++)
+                        f[nodes[ii]] += psi_values[ii] * factor;
+                }
+        }
+    }
+
+    void determineFaceType(const vector<int> &node_indices, const Grid &grid, Bound &bound)
+    {
+        vector<vector<double>> coordinates;
+        for (int node_idx : node_indices)
+        {
+            coordinates.push_back(grid.nodes[node_idx].get_coordinate());
+        }
+
+        // Check each coordinate (x, y, z)
+        for (int dim = 0; dim < 3; dim++)
+        {
+            bool is_constant = true;
+            double first_val = coordinates[0][dim];
+
+            for (size_t i = 1; i < coordinates.size(); i++)
+            {
+                if (fabs(coordinates[i][dim] - first_val) > 1e-10)
+                {
+                    is_constant = false;
+                    break;
+                }
+            }
+
+            if (is_constant)
+            {
+                // Determine face type
+                switch (dim)
+                {
+                case 0:
+                    bound.bound_type = Bound::XI_CONST;
+                    break;
+                case 1:
+                    bound.bound_type = Bound::ETA_CONST;
+                    break;
+                case 2:
+                    bound.bound_type = Bound::ZETA_CONST;
+                    break;
+                }
+
+                // Determine value (0 for min-face, 1 for max-face)
+                if (fabs(first_val - 0.0) < 1e-10)
+                {
+                    bound.set_value(0); // Face at "minimum" end of axis
+                }
+                else
+                {
+                    bound.set_value(1); // Face at "maximum" end of axis
+                }
+
+                return;
+            }
+        }
+
+        // We reach here ONLY if no coordinate is constant
+        string error_msg = "Face with nodes [";
+        for (int idx : node_indices)
+            error_msg += to_string(idx) + " ";
+        error_msg += "] has no constant coordinate!";
+        throw runtime_error(error_msg);
+    }
+
+    void accountingFirstBoundaryConditions(const Grid &grid)
+    {
+        ifstream in("tests/boundary_conditions_1.txt");
+        if (!in.is_open())
+            throw runtime_error("Could not open file: tests/boundary_conditions_1.txt");
+
+        int num_faces, area;
+        vector<int> nodes(4);
+        in >> num_faces;
+
+        // Use set to avoid duplicate nodes
+        unordered_set<int> processed_nodes;
+
+        for (int face_idx = 0; face_idx < num_faces; face_idx++)
+        {
+            in >> nodes[0] >> nodes[1] >> nodes[2] >> nodes[3] >> area;
+
+            for (int node : nodes)
+            {
+                // Skip already processed nodes
+                if (processed_nodes.count(node))
+                    continue;
+                processed_nodes.insert(node);
+
+                if (node >= n)
+                {
+                    cerr << "Error: Node index " << node << " out of bounds (n=" << n << ")" << endl;
+                    continue;
+                }
+
+                vector<double> coord = grid.nodes[node].get_coordinate();
+                // Get boundary condition value for this area
+                double boundary_value = g(area, coord);
+                // Zero out row and column in matrix
+                for (int other_node = 0; other_node < n; other_node++)
+
+                    if (other_node != node)
+                    {
+                        f[other_node] -= gm.get(other_node, node) * boundary_value;
+                        gm.set_to(node, other_node, 0.0);
+                        gm.set_to(other_node, node, 0.0);
+                    }
+
+                // Set diagonal and right-hand side for boundary node
+                gm.set_to(node, node, 1.0);
+                f[node] = boundary_value;
+            }
+        }
+    }
+
+    void generateAllConditions(vector<vector<int>> conditions)
+    {
+        int x_elem = x_n - 1;
+        int y_elem = y_n - 1;
+        int z_elem = z_n - 1;
+
+        // out << (x_elem * y_elem) * 2 + (x_elem * z_elem) * 2 + (y_elem * z_elem) * 2 << endl;
+
+        for (int ii = 0; ii < 3; ii++)
+        {
+            string filename = "tests/boundary_conditions_" + to_string((ii + 1)) + ".txt";
+            ofstream out(filename);
+            int counter = 0;
+            for (int side : conditions[ii])
+            {
+                switch (side)
+                {
+                case 1:
+                case 2:
+                    // Bottom/Upper
+                    {
+                        int k = (side - 1) * z_elem;
+                        for (int j = 0; j < y_elem; j++)
+                            for (int i = 0; i < x_elem; i++)
+                            {
+                                out << i + j * x_n + k * x_n * y_n << " " << i + j * x_n + 1 + k * x_n * y_n << " "
+                                    << i + j * x_n + x_n + k * x_n * y_n << " " << i + j * x_n + 1 + x_n + k * x_n * y_n << " "
+                                    << side << endl;
+
+                                counter++;
+                            }
+                        continue;
+                    }
+                case 3:
+                case 4:
+                {
+                    // Left/Right
+                    int i = (side - 3) * x_elem;
+                    for (int k = 0; k < z_elem; k++)
+                        for (int j = 0; j < y_elem; j++)
+                        {
+                            out << (i + j * x_n + k * x_n * y_n) << " " << (i + (j + 1) * x_n + k * x_n * y_n) << " "
+                                << (i + j * x_n + (k + 1) * x_n * y_n) << " " << (i + (j + 1) * x_n + (k + 1) * x_n * y_n) << " "
+                                << side << endl;
+
+                            counter++;
+                        }
+                    continue;
+                }
+                case 5:
+                case 6:
+                {
+                    // Front/Back
+                    int j = (side - 5) * y_elem;
+                    for (int k = 0; k < z_elem; k++)
+                        for (int i = 0; i < x_elem; i++)
+                        {
+                            out << (i + j * x_n + k * x_n * y_n) << " " << (i + 1 + j * x_n + k * x_n * y_n) << " "
+                                << (i + j * x_n + (k + 1) * x_n * y_n) << " " << (i + 1 + j * x_n + (k + 1) * x_n * y_n) << " "
+                                << side << endl;
+
+                            counter++;
+                        }
+                    continue;
+                }
+                }
+            }
+            out.close();
+            ifstream in(filename);
+            string content((istreambuf_iterator<char>(in)),
+                           istreambuf_iterator<char>());
+            in.close();
+
+            ofstream fout(filename);
+            fout << counter << endl
+                 << content;
+        }
+    }
+
+    static double dotProduct(const vector<double> &a, const vector<double> &b)
+    {
+        double result = 0.0;
+        for (size_t i = 0; i < a.size(); ++i)
+        {
+            result += a[i] * b[i];
+        }
+        return result;
+    }
+    static double vectorNorm(const vector<double> &v)
+    {
+        return sqrt(dotProduct(v, v));
+    }
+
+    // Solving SLAE with conjugate gradient method
+    vector<double> solveConjugateGradient(double eps, int max_iter)
+    {
+        vector<double> x(n, 0.0); // initial approximation
+        vector<double> r(n), p(n), Ap(n);
+
+        // Calculate initial residual: r = b - Ax (where b is vector f)
+        r = gm * x;
+        for (int i = 0; i < n; i++)
+            r[i] = f[i] - r[i];
+        p = r;
+
+        double r_old = dotProduct(r, r);
+        if (r_old == 0.0)
+            return x;
+
+        for (int iter = 0; iter < max_iter; iter++)
+        {
+            Ap = gm * p;
+            double denom = dotProduct(p, Ap);
+            if (abs(denom) < 1e-16)
+                break; // avoid division by 0
+
+            double alpha = r_old / denom;
+            for (int i = 0; i < n; i++)
+                x[i] += alpha * p[i];
+            for (int i = 0; i < n; i++)
+                r[i] -= alpha * Ap[i];
+
+            double r_new = dotProduct(r, r);
+            if (sqrt(r_new) < eps)
+            {
+                cout << "Converged in " << iter + 1 << " iterations\n";
+                return x;
+            }
+
+            double beta = r_new / r_old;
+            for (int i = 0; i < n; i++)
+                p[i] = r[i] + beta * p[i];
+            r_old = r_new;
+        }
+
+        cout << "Did not converge in " << max_iter << " iterations\n";
+        return x;
+    }
+};
+\end{lstlisting}
+
+\end{document}

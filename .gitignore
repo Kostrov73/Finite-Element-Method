@@ -39,3 +39,34 @@
 
 # debug information files
 *.dwo
+
+.vscode
+*.exe
+~$*
+*.sln
+*.zip
+*.rar
+*.log
+*.aux
+*.synctex.gz
+*.spec
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+
+# Visual Studio cache/options directory
+.vs/
+
+build/
+dist/

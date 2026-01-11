@@ -24,6 +24,13 @@ class System
     vector<vector<double>> solution;
 
 public:
+    System(const Grid &gr) : gm(gr), n(gr.nodes.size()), f(n), solution(n)
+    {
+        x_n = gr.x_n;
+        y_n = gr.y_n;
+        z_n = gr.z_n;
+    }
+
     System(const Grid &gr, vector<double> time_v) : gm(gr), n(gr.nodes.size()), f(n), solution(n), t(time_v)
     {
         x_n = gr.x_n;
@@ -39,7 +46,7 @@ public:
             for (int node_index : element.get_node_indexes())
             {
                 coord = gr.nodes[node_index].get_coordinate();
-                solution[0][node_index] = u_0(coord);
+                solution[0].push_back(u_0(coord));
             }
         }
     }
@@ -89,9 +96,12 @@ public:
         {
             throw runtime_error("Не удалось создать файл: " + filename);
         }
-        for (vector<double> i : solution)
-            for (double j : i)
-                out << setprecision(15) << j << endl;
+        for (int i = 0; i < t.size(); i++)
+        {
+            for (int j = 0; j < n; j++)
+                out << setprecision(15) << solution[i][j] << " ";
+            out << endl;
+        }
     }
 
     void printRightPart()
@@ -117,18 +127,18 @@ public:
              << setw(15) << "Numerical" << setw(15) << "Analytical"
              << setw(10) << "Error" << endl;
         cout << string(70, '-') << endl;
-        for (vector<double> solution_vector : solution)
-            for (int i = 0; i < n; i++)
+        for (int i = 0; i < t.size(); i++)
+            for (int j = 0; j < n; j++)
             {
-                const Node &n = grid.nodes[i];
-                double AS = true_function(n.get_coordinate());
-                double error = fabs(solution_vector[i] - AS);
+                const Node &node = grid.nodes[j];
+                double AS = true_function(node.get_coordinate(), t[i]);
+                double error = fabs(solution[i][j] - AS);
 
                 if (error <= 1e-14)
                     error = 0;
 
-                cout << fixed << setw(4) << i << " &"
-                     << setw(10) << setprecision(3) << solution_vector[i] << " &"
+                cout << fixed << setw(4) << j << " &"
+                     << setw(10) << setprecision(3) << solution[i][j] << " &"
                      << setw(15) << AS << " &";
 
                 if (error == 0)
@@ -585,7 +595,7 @@ public:
         throw runtime_error(error_msg);
     }
 
-    void accountingFirstBoundaryConditions(const Grid &grid, double t)
+    void accountingFirstBoundaryConditions(const Grid &grid, double t = 0)
     {
         ifstream in("tests/boundary_conditions_1.txt");
         if (!in.is_open())
@@ -617,7 +627,7 @@ public:
 
                 vector<double> coord = grid.nodes[node].get_coordinate();
                 // Получаем значение граничного условия для данной области
-                double boundary_value = g(area, coord);
+                double boundary_value = g(area, coord, t);
                 // Обнуляем строку и столбец в матрице
                 for (int other_node = 0; other_node < n; other_node++)
 

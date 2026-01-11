@@ -13,15 +13,16 @@ double true_function(vector<double> point, double t = 0)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return x;
+    return (x + z) * t;
 }
 
-double u_0(vector<double> point){
+double u_0(vector<double> point)
+{
     double x = point[0];
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return x;
+    return 0;
 }
 
 double right_part(vector<double> point, double t = 0)
@@ -30,7 +31,7 @@ double right_part(vector<double> point, double t = 0)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return 0;
+    return x + z;
 }
 
 double lambda(int i, double t = 0)
@@ -46,11 +47,10 @@ double lambda(int i, double t = 0)
 
 double gamma(int i, double t = 0)
 {
-
     return 0;
 }
 
-double g(int idx, vector<double> point, double t = 0)
+double g(int idx, vector<double> point, double t)
 {
     double x, y, z;
     x = point[0];
@@ -59,17 +59,17 @@ double g(int idx, vector<double> point, double t = 0)
     switch (idx)
     {
     case 1:
-        return x;
+        return x * t;
     case 2:
-        return x;
+        return (x + 1) * t;
     case 3:
-        return 0;
+        return z * t;
     case 4:
-        return 1;
+        return (1 + z) * t;
     case 5:
-        return x;
+        return (x + z) * t;
     case 6:
-        return x;
+        return (x + z) * t;
     default:
         return 0;
     }

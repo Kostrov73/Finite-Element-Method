@@ -7,7 +7,7 @@
 
 using namespace std;
 
-double true_function(vector<double> point)
+double true_function(vector<double> point, double t = 0)
 {
     double x = point[0];
     double y = point[1];
@@ -16,7 +16,15 @@ double true_function(vector<double> point)
     return x;
 }
 
-double right_part(vector<double> point)
+double u_0(vector<double> point){
+    double x = point[0];
+    double y = point[1];
+    double z = point[2];
+    // f Formula:
+    return x;
+}
+
+double right_part(vector<double> point, double t = 0)
 {
     double x = point[0];
     double y = point[1];
@@ -25,7 +33,7 @@ double right_part(vector<double> point)
     return 0;
 }
 
-double lambda(int i)
+double lambda(int i, double t = 0)
 {
     switch (i)
     {
@@ -36,13 +44,13 @@ double lambda(int i)
     }
 }
 
-double gamma(int i)
+double gamma(int i, double t = 0)
 {
 
     return 0;
 }
 
-double g(int idx, vector<double> point)
+double g(int idx, vector<double> point, double t = 0)
 {
     double x, y, z;
     x = point[0];
@@ -67,7 +75,7 @@ double g(int idx, vector<double> point)
     }
 }
 
-double teta(int idx, vector<double> point)
+double teta(int idx, vector<double> point, double t = 0)
 {
     double x, y, z;
     x = point[0];
@@ -92,7 +100,7 @@ double teta(int idx, vector<double> point)
     }
 }
 // К матрице
-double alpha(int idx, vector<double> point)
+double alpha(int idx, vector<double> point, double t = 0)
 {
     double x, y, z;
     x = point[0];
@@ -103,7 +111,7 @@ double alpha(int idx, vector<double> point)
 }
 
 // К вектору
-double beta(int idx, vector<double> point)
+double beta(int idx, vector<double> point, double t = 0)
 {
     double x, y, z;
     x = point[0];

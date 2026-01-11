@@ -132,6 +132,61 @@ public:
         build_matrix_portrait(grid);
     }
 
+    GlobalMatrix(int size)
+    {
+        n = size;
+        row_ptr.resize(n + 1, 0);
+    }
+
+    GlobalMatrix& operator=(const GlobalMatrix &other)
+    {
+        if (this != &other) {
+            // Call parent class assignment operator
+            SparseMatrix::operator=(other);
+        }
+        return *this;
+    }
+
+    GlobalMatrix& operator=(const SparseMatrix &other)
+    {
+        if (static_cast<SparseMatrix*>(this) != &other) {
+            SparseMatrix::operator=(other);
+        }
+        return *this;
+    }
+
+    // Addition assignment operator for GlobalMatrix
+    GlobalMatrix& operator+=(const GlobalMatrix &other)
+    {
+        if (n != other.n)
+            throw invalid_argument("Matrix dimensions do not match for addition assignment");
+
+        // Call parent class addition operator and assign result
+        SparseMatrix result_sparse = static_cast<const SparseMatrix&>(*this) +
+                                    static_cast<const SparseMatrix&>(other);
+
+        // Assign the result back to this object
+        static_cast<SparseMatrix&>(*this) = result_sparse;
+
+        return *this;
+    }
+
+    // Subtraction assignment operator for GlobalMatrix
+    GlobalMatrix& operator-=(const GlobalMatrix &other)
+    {
+        if (n != other.n)
+            throw invalid_argument("Matrix dimensions do not match for subtraction assignment");
+
+        // Call parent class subtraction operator and assign result
+        SparseMatrix result_sparse = static_cast<const SparseMatrix&>(*this) -
+                                    static_cast<const SparseMatrix&>(other);
+
+        // Assign the result back to this object
+        static_cast<SparseMatrix&>(*this) = result_sparse;
+
+        return *this;
+    }
+
     int get_n() const { return n; }
 
     void build_matrix_portrait(const Grid &grid)
@@ -172,7 +227,7 @@ public:
         }
     }
     // Метод для добавления локальной матрицы в глобальную
-    void add_local_matrix(const LocalMatrix &local_mat, const vector<int> &global_indices, double scalar = 1.0)
+    void add_local_matrix(const LocalMatrix &local_mat, const vector<int> &global_indices)
     {
         for (int i = 0; i < 8; ++i)
         {
@@ -180,7 +235,7 @@ public:
             for (int j = 0; j < 8; ++j)
             {
                 int col = global_indices[j];
-                double value = local_mat[i][j] * scalar;
+                double value = local_mat[i][j];
 
                 // Находим позицию в глобальной матрице
                 for (int k = row_ptr[row]; k < row_ptr[row + 1]; ++k)
@@ -192,37 +247,37 @@ public:
             }
         }
     }
-    void assembleGlobalStiffness(const Grid &grid, double scalar = 1.0)
+    void assembleGlobalStiffness(const Grid &grid, double current_time)
     {
         Element element;
         double lambda_value;
         for (int i = 0; i < grid.get_num_elements(); i++)
         {
             element = grid.elements[i];
-            lambda_value = lambda(element.get_area());
+            lambda_value = lambda(element.get_area(), current_time);
             if (lambda_value == 0.0)
                 continue;
 
             LocalMatrix lm(i);
             lm.fillStiffnessMatrix(grid, lambda_value);
-            this->add_local_matrix(lm, element.get_node_indexes(), scalar);
+            this->add_local_matrix(lm, element.get_node_indexes());
         }
     }
 
-    void assembleGlobalMass(const Grid &grid, double scalar = 1.0)
+    void assembleGlobalMass(const Grid &grid, double current_time)
     {
         Element element;
         double gamma_value;
         for (int i = 0; i < grid.get_num_elements(); i++)
         {
             element = grid.elements[i];
-            gamma_value = gamma(element.get_area());
+            gamma_value = gamma(element.get_area(), current_time);
             if (gamma_value == 0.0)
                 continue;
 
             LocalMatrix lm(i);
             lm.fillMassMatrix(grid, gamma_value);
-            this->add_local_matrix(lm, element.get_node_indexes(), scalar);
+            this->add_local_matrix(lm, element.get_node_indexes());
         }
     }
 };

@@ -17,34 +17,69 @@ class System
 {
     int n;
     int x_n, y_n, z_n;
+    vector<double> t;
 
     GlobalMatrix gm;
     vector<double> f;
-    vector<double> solution;
+    vector<vector<double>> solution;
 
 public:
-    System(const Grid &gr) : gm(gr), n(gr.nodes.size()), f(n), solution(n)
+    System(const Grid &gr, vector<double> time_v) : gm(gr), n(gr.nodes.size()), f(n), solution(n), t(time_v)
     {
         x_n = gr.x_n;
         y_n = gr.y_n;
         z_n = gr.z_n;
-        gm.assembleGlobalStiffness(gr);
-        gm.assembleGlobalMass(gr);
-        assembleGlobalForceVector(gr);
+
+        solution.resize(t.size(), vector<double>(n, 0.0));
+
+        for (const auto &element : gr.elements)
+        {
+            vector<double> coord(3);
+
+            for (int node_index : element.get_node_indexes())
+            {
+                coord = gr.nodes[node_index].get_coordinate();
+                solution[0][node_index] = u_0(coord);
+            }
+        }
     }
 
-    void accountingConditions(const Grid &gr)
+    void accountingConditions(const Grid &gr, double current_time)
     {
-        accountingSecondBoundaryConditions(gr);
-        accountingThirdBoundaryConditions(gr);
-        accountingFirstBoundaryConditions(gr);
+        accountingSecondBoundaryConditions(gr, current_time);
+        accountingThirdBoundaryConditions(gr, current_time);
+        accountingFirstBoundaryConditions(gr, current_time);
         // gm.print();
         // printRightPart();
     }
 
-    void solve(double tolerance = 1e-14, int max_iterations = 10000)
+    void solve(const Grid &gr, double tolerance = 1e-14, int max_iterations = 10000)
     {
-        solution = solveConjugateGradient(tolerance, max_iterations);
+        GlobalMatrix M(gr), K(gr), rgm(gr);
+        vector<double> prev_f, matr_f;
+        double d_t;
+
+        prev_f = assembleGlobalForceVector(gr, t[0]);
+        for (int i = 1; i < t.size(); i++)
+        {
+            d_t = t[i] - t[i - 1];
+
+            M.assembleGlobalMass(gr, t[i]);
+            K.assembleGlobalStiffness(gr, t[i]);
+
+            gm = M + (d_t / 2.0) * K;
+            rgm = M + (-d_t / 2.0) * K;
+
+            f = prev_f;
+            prev_f = assembleGlobalForceVector(gr, t[i]);
+
+            matr_f = rgm * solution[i - 1];
+            for (int ii = 0; ii < n; ii++)
+                f[ii] = d_t / 2.0 * (f[ii] + prev_f[ii]) + matr_f[ii];
+
+            accountingConditions(gr, t[i]);
+            solution[i] = solveConjugateGradient(tolerance, max_iterations);
+        }
     }
 
     void outputSolutionInFile(const string &filename)
@@ -54,8 +89,9 @@ public:
         {
             throw runtime_error("Не удалось создать файл: " + filename);
         }
-        for (double i : solution)
-            out << setprecision(15) << i << endl;
+        for (vector<double> i : solution)
+            for (double j : i)
+                out << setprecision(15) << j << endl;
     }
 
     void printRightPart()
@@ -68,8 +104,9 @@ public:
 
     void printSolution()
     {
-        for (auto i : solution)
-            cout << setprecision(15) << i << " ";
+        for (vector<double> i : solution)
+            for (double j : i)
+                cout << setprecision(15) << j << endl;
         cout << endl;
     }
 
@@ -80,28 +117,27 @@ public:
              << setw(15) << "Numerical" << setw(15) << "Analytical"
              << setw(10) << "Error" << endl;
         cout << string(70, '-') << endl;
-
-        for (int i = 0; i < solution.size(); i++)
-        {
-            const Node &n = grid.nodes[i];
-            double AS = true_function(n.get_coordinate());
-            double error = fabs(solution[i] - AS);
-
-            if (error <= 1e-14)
-                error = 0;
-
-            cout << fixed << setw(4) << i << " &"
-                 << setw(10) << setprecision(3) << solution[i] << " &"
-                 << setw(15) << AS << " &";
-
-            char a = 92;
-            if (error == 0)
-                cout << COLOR_GREEN << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
-            else
+        for (vector<double> solution_vector : solution)
+            for (int i = 0; i < n; i++)
             {
-                cout << COLOR_RED << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
+                const Node &n = grid.nodes[i];
+                double AS = true_function(n.get_coordinate());
+                double error = fabs(solution_vector[i] - AS);
+
+                if (error <= 1e-14)
+                    error = 0;
+
+                cout << fixed << setw(4) << i << " &"
+                     << setw(10) << setprecision(3) << solution_vector[i] << " &"
+                     << setw(15) << AS << " &";
+
+                if (error == 0)
+                    cout << COLOR_GREEN << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
+                else
+                {
+                    cout << COLOR_RED << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
+                }
             }
-        }
     }
     // В классе System добавьте метод:
     double compute_l2_error(const Grid &grid) const
@@ -118,67 +154,67 @@ public:
                                   0.32607257743127308,
                                   0.32607257743127308,
                                   0.17392742256872692};
-
-        for (const auto &element : grid.elements)
-        {
-            vector<double> x_coord, y_coord, z_coord, coord(3);
-
-            for (int node_index : element.get_node_indexes())
+        for (double current_time = 0; current_time < t.size(); current_time++)
+            for (const auto &element : grid.elements)
             {
-                coord = grid.nodes[node_index].get_coordinate();
-                x_coord.push_back(coord[0]);
-                y_coord.push_back(coord[1]);
-                z_coord.push_back(coord[2]);
-            }
+                vector<double> x_coord, y_coord, z_coord, coord(3);
 
-            FiniteElementFunctions x;
-            FiniteElementFunctions y;
-            FiniteElementFunctions z;
-            x.set_coefficients(x_coord);
-            y.set_coefficients(y_coord);
-            z.set_coefficients(z_coord);
-            for (int i = 0; i < 4; i++)
-            {
-                for (int j = 0; j < 4; j++)
+                for (int node_index : element.get_node_indexes())
                 {
-                    for (int k = 0; k < 4; k++)
+                    coord = grid.nodes[node_index].get_coordinate();
+                    x_coord.push_back(coord[0]);
+                    y_coord.push_back(coord[1]);
+                    z_coord.push_back(coord[2]);
+                }
+
+                FiniteElementFunctions x;
+                FiniteElementFunctions y;
+                FiniteElementFunctions z;
+                x.set_coefficients(x_coord);
+                y.set_coefficients(y_coord);
+                z.set_coefficients(z_coord);
+                for (int i = 0; i < 4; i++)
+                {
+                    for (int j = 0; j < 4; j++)
                     {
-                        double xi = gauss_points[i];
-                        double eta = gauss_points[j];
-                        double zeta = gauss_points[k];
-                        double weight = w[i] * w[j] * w[k];
-
-                        // Точное решение
-                        double x_value = x.value_with_coef({xi, eta, zeta});
-                        double y_value = y.value_with_coef({xi, eta, zeta});
-                        double z_value = z.value_with_coef({xi, eta, zeta});
-                        double u_exact = true_function({x_value, y_value, z_value});
-
-                        // Численное решение
-                        double u_num = 0.0;
-                        for (int ii = 0; ii < 8; ii++)
+                        for (int k = 0; k < 4; k++)
                         {
-                            int node_idx = element.get_node_indexes()[ii];
-                            double psi = element.value_of_i_func(ii, xi, eta, zeta);
-                            u_num += solution[node_idx] * psi;
+                            double xi = gauss_points[i];
+                            double eta = gauss_points[j];
+                            double zeta = gauss_points[k];
+                            double weight = w[i] * w[j] * w[k];
+
+                            // Точное решение
+                            double x_value = x.value_with_coef({xi, eta, zeta});
+                            double y_value = y.value_with_coef({xi, eta, zeta});
+                            double z_value = z.value_with_coef({xi, eta, zeta});
+                            double u_exact = true_function({x_value, y_value, z_value}, current_time);
+
+                            // Численное решение
+                            double u_num = 0.0;
+                            for (int ii = 0; ii < 8; ii++)
+                            {
+                                int node_idx = element.get_node_indexes()[ii];
+                                double psi = element.value_of_i_func(ii, xi, eta, zeta);
+                                u_num += solution[current_time][node_idx] * psi;
+                            }
+
+                            // Матрица Якоби и определитель
+                            Matrix J = element.computeJacobi(grid.nodes, {xi, eta, zeta});
+                            double detJ = fabs(J.determinant());
+
+                            double diff = u_exact - u_num;
+                            error_sq += diff * diff * weight * detJ;
+                            volume += weight * detJ;
                         }
-
-                        // Матрица Якоби и определитель
-                        Matrix J = element.computeJacobi(grid.nodes, {xi, eta, zeta});
-                        double detJ = fabs(J.determinant());
-
-                        double diff = u_exact - u_num;
-                        error_sq += diff * diff * weight * detJ;
-                        volume += weight * detJ;
                     }
                 }
             }
-        }
 
         return sqrt(error_sq / volume);
     }
 
-    vector<double> fillRightPart(const Grid &grid, int index)
+    vector<double> fillRightPart(const Grid &grid, int index, double t)
     {
         vector<double> res(8);
         if (right_part({1, 1, 1}) == 0.0)
@@ -233,7 +269,7 @@ public:
 
                     double detJ = J_matrix.determinant();
 
-                    double f_val = right_part({x_value, y_value, z_value});
+                    double f_val = right_part({x_value, y_value, z_value}, t);
                     for (int ii = 0; ii < 8; ++ii)
                         res[ii] += f_val * psi_values[ii] * weight * detJ;
                 }
@@ -242,24 +278,25 @@ public:
         return res;
     }
 
-    void assembleGlobalForceVector(const Grid &grid)
+    vector<double> assembleGlobalForceVector(const Grid &grid, double t)
     {
-        vector<double> local_force;
+        vector<double> local_force, return_force(grid.nodes.size(), 0.0);
         for (int i = 0; i < grid.elements.size(); i++)
         {
-            local_force = fillRightPart(grid, i);
+            local_force = fillRightPart(grid, i, t);
 
             // Добавление в глобальный вектор
             const Element &element = grid.elements[i];
             for (int j = 0; j < 8; j++)
             {
                 int global_index = element.get_node_indexes()[j];
-                f[global_index] += local_force[j];
+                return_force[global_index] += local_force[j];
             }
         }
+        return return_force;
     }
 
-    void accountingThirdBoundaryConditions(const Grid &grid)
+    void accountingThirdBoundaryConditions(const Grid &grid, double t)
     {
         ifstream in("tests/boundary_conditions_3.txt");
         if (!in.is_open())
@@ -324,8 +361,8 @@ public:
                     double y_value = y.value_with_coef({loc_xi1, loc_xi2});
                     double z_value = z.value_with_coef({loc_xi1, loc_xi2});
 
-                    double factor_m = alpha(area, {x_value, y_value, z_value}) * weight * abs(detJ);
-                    double factor_v = beta(area, {x_value, y_value, z_value}) * weight * abs(detJ);
+                    double factor_m = alpha(area, {x_value, y_value, z_value}, t) * weight * abs(detJ);
+                    double factor_v = beta(area, {x_value, y_value, z_value}, t) * weight * abs(detJ);
 
                     for (int ii = 0; ii < 4; ii++)
                     {
@@ -337,7 +374,7 @@ public:
         }
     }
 
-    void accountingSecondBoundaryConditions(const Grid &grid)
+    void accountingSecondBoundaryConditions(const Grid &grid, double t)
     {
         ifstream in("tests/boundary_conditions_2.txt");
         if (!in.is_open())
@@ -404,7 +441,7 @@ public:
                     double y_value = y.value_with_coef({loc_xi1, loc_xi2});
                     double z_value = z.value_with_coef({loc_xi1, loc_xi2});
 
-                    double factor = teta(area, {x_value, y_value, z_value}) * weight * abs(detJ);
+                    double factor = teta(area, {x_value, y_value, z_value}, t) * weight * abs(detJ);
                     for (int ii = 0; ii < 4; ii++)
                         f[nodes[ii]] += psi_values[ii] * factor;
                 }
@@ -548,7 +585,7 @@ public:
         throw runtime_error(error_msg);
     }
 
-    void accountingFirstBoundaryConditions(const Grid &grid)
+    void accountingFirstBoundaryConditions(const Grid &grid, double t)
     {
         ifstream in("tests/boundary_conditions_1.txt");
         if (!in.is_open())

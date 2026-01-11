@@ -15,8 +15,7 @@ int main()
 
     System s(gr);
     s.generateAllConditions({{3, 4, 5, 6}, {1, 2}, {}});
-    s.accountingConditions(gr);
-    s.solve(1e-14, 10000);
+    s.solve(gr, 1e-14, 10000);
     s.printSolutionWithError(gr);
     s.outputSolutionInFile("tests/solution.txt");
     // cout << setprecision(15) << s.compute_l2_error(gr);

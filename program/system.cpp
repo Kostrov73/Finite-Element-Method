@@ -38,16 +38,12 @@ public:
         z_n = gr.z_n;
 
         solution.resize(t.size(), vector<double>(n, 0.0));
+        solution[0].resize(n, 0.0);
 
-        for (const auto &element : gr.elements)
+        for (int node_index = 0; node_index < n; node_index++)
         {
-            vector<double> coord(3);
-
-            for (int node_index : element.get_node_indexes())
-            {
-                coord = gr.nodes[node_index].get_coordinate();
-                solution[0].push_back(u_0(coord));
-            }
+            vector<double> coord = gr.nodes[node_index].get_coordinate();
+            solution[0][node_index] = u_0(coord); // Просто присваивание
         }
     }
 
@@ -62,20 +58,23 @@ public:
 
     void solve(const Grid &gr, double tolerance = 1e-14, int max_iterations = 10000)
     {
-        GlobalMatrix M(gr), K(gr), rgm(gr);
+        GlobalMatrix rgm(gr);
         vector<double> prev_f, matr_f;
         double d_t;
 
         prev_f = assembleGlobalForceVector(gr, t[0]);
         for (int i = 1; i < t.size(); i++)
         {
+            GlobalMatrix M(gr), K(gr);
             d_t = t[i] - t[i - 1];
+
 
             M.assembleGlobalMass(gr, t[i]);
             K.assembleGlobalStiffness(gr, t[i]);
+            // G.assembleGlobalReaction(gr, t[i]);
 
             gm = M + (d_t / 2.0) * K;
-            rgm = M + (-d_t / 2.0) * K;
+            rgm = M - (d_t / 2.0) * K;
 
             f = prev_f;
             prev_f = assembleGlobalForceVector(gr, t[i]);

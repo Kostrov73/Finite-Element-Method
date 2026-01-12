@@ -98,7 +98,7 @@ public:
                     double xi = gauss_points[i];
                     double eta = gauss_points[j];
                     double zeta = gauss_points[k];
-                    double weight = w[i] * w[j] * w[k]; 
+                    double weight = w[i] * w[j] * w[k];
 
                     Matrix J_matrix = element.computeJacobi(grid.nodes, {xi, eta, zeta});
 
@@ -138,51 +138,53 @@ public:
         row_ptr.resize(n + 1, 0);
     }
 
-    GlobalMatrix& operator=(const GlobalMatrix &other)
+    GlobalMatrix &operator=(const GlobalMatrix &other)
     {
-        if (this != &other) {
+        if (this != &other)
+        {
             // Call parent class assignment operator
             SparseMatrix::operator=(other);
         }
         return *this;
     }
 
-    GlobalMatrix& operator=(const SparseMatrix &other)
+    GlobalMatrix &operator=(const SparseMatrix &other)
     {
-        if (static_cast<SparseMatrix*>(this) != &other) {
+        if (static_cast<SparseMatrix *>(this) != &other)
+        {
             SparseMatrix::operator=(other);
         }
         return *this;
     }
 
     // Addition assignment operator for GlobalMatrix
-    GlobalMatrix& operator+=(const GlobalMatrix &other)
+    GlobalMatrix &operator+=(const GlobalMatrix &other)
     {
         if (n != other.n)
             throw invalid_argument("Matrix dimensions do not match for addition assignment");
 
         // Call parent class addition operator and assign result
-        SparseMatrix result_sparse = static_cast<const SparseMatrix&>(*this) +
-                                    static_cast<const SparseMatrix&>(other);
+        SparseMatrix result_sparse = static_cast<const SparseMatrix &>(*this) +
+                                     static_cast<const SparseMatrix &>(other);
 
         // Assign the result back to this object
-        static_cast<SparseMatrix&>(*this) = result_sparse;
+        static_cast<SparseMatrix &>(*this) = result_sparse;
 
         return *this;
     }
 
     // Subtraction assignment operator for GlobalMatrix
-    GlobalMatrix& operator-=(const GlobalMatrix &other)
+    GlobalMatrix &operator-=(const GlobalMatrix &other)
     {
         if (n != other.n)
             throw invalid_argument("Matrix dimensions do not match for subtraction assignment");
 
         // Call parent class subtraction operator and assign result
-        SparseMatrix result_sparse = static_cast<const SparseMatrix&>(*this) -
-                                    static_cast<const SparseMatrix&>(other);
+        SparseMatrix result_sparse = static_cast<const SparseMatrix &>(*this) -
+                                     static_cast<const SparseMatrix &>(other);
 
         // Assign the result back to this object
-        static_cast<SparseMatrix&>(*this) = result_sparse;
+        static_cast<SparseMatrix &>(*this) = result_sparse;
 
         return *this;
     }
@@ -247,6 +249,8 @@ public:
             }
         }
     }
+
+    // Для div(grad u)
     void assembleGlobalStiffness(const Grid &grid, double current_time)
     {
         Element element;
@@ -264,20 +268,39 @@ public:
         }
     }
 
+    // Для проиводной по времени
     void assembleGlobalMass(const Grid &grid, double current_time)
     {
         Element element;
-        double gamma_value;
+        double sigma_value;
         for (int i = 0; i < grid.get_num_elements(); i++)
         {
             element = grid.elements[i];
-            gamma_value = gamma(element.get_area(), current_time);
-            if (gamma_value == 0.0)
+            sigma_value = sigma(element.get_area(), current_time);
+            if (sigma_value == 0.0)
                 continue;
 
             LocalMatrix lm(i);
-            lm.fillMassMatrix(grid, gamma_value);
+            lm.fillMassMatrix(grid, sigma_value);
             this->add_local_matrix(lm, element.get_node_indexes());
         }
     }
+
+    // // Для реактивного члена
+    // void assembleGlobalReaction(const Grid &grid, double current_time)
+    // {
+    //     Element element;
+    //     double gamma_value;
+    //     for (int i = 0; i < grid.get_num_elements(); i++)
+    //     {
+    //         element = grid.elements[i];
+    //         gamma_value = gamma(element.get_area(), current_time);
+    //         if (gamma_value == 0.0)
+    //             continue;
+
+    //         LocalMatrix lm(i);
+    //         lm.fillMassMatrix(grid, gamma_value);
+    //         this->add_local_matrix(lm, element.get_node_indexes());
+    //     }
+    // }
 };

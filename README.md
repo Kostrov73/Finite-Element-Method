@@ -1,2 +1,2 @@
 # Finite-Element-Method
-FEM for solving elliptic and hiperbolic equasions.
+FEM for solving elliptic and parabolic equasions.

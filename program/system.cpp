@@ -68,7 +68,6 @@ public:
             GlobalMatrix M(gr), K(gr);
             d_t = t[i] - t[i - 1];
 
-
             M.assembleGlobalMass(gr, t[i]);
             K.assembleGlobalStiffness(gr, t[i]);
             // G.assembleGlobalReaction(gr, t[i]);
@@ -148,7 +147,7 @@ public:
                 }
             }
     }
-    // В классе System добавьте метод:
+
     double compute_l2_error(const Grid &grid) const
     {
         double error_sq = 0.0;
@@ -163,62 +162,61 @@ public:
                                   0.32607257743127308,
                                   0.32607257743127308,
                                   0.17392742256872692};
-        for (double current_time = 0; current_time < t.size(); current_time++)
-            for (const auto &element : grid.elements)
+        for (const auto &element : grid.elements)
+        {
+            vector<double> x_coord, y_coord, z_coord, coord(3);
+
+            for (int node_index : element.get_node_indexes())
             {
-                vector<double> x_coord, y_coord, z_coord, coord(3);
+                coord = grid.nodes[node_index].get_coordinate();
+                x_coord.push_back(coord[0]);
+                y_coord.push_back(coord[1]);
+                z_coord.push_back(coord[2]);
+            }
 
-                for (int node_index : element.get_node_indexes())
+            FiniteElementFunctions x;
+            FiniteElementFunctions y;
+            FiniteElementFunctions z;
+            x.set_coefficients(x_coord);
+            y.set_coefficients(y_coord);
+            z.set_coefficients(z_coord);
+            for (int i = 0; i < 4; i++)
+            {
+                for (int j = 0; j < 4; j++)
                 {
-                    coord = grid.nodes[node_index].get_coordinate();
-                    x_coord.push_back(coord[0]);
-                    y_coord.push_back(coord[1]);
-                    z_coord.push_back(coord[2]);
-                }
-
-                FiniteElementFunctions x;
-                FiniteElementFunctions y;
-                FiniteElementFunctions z;
-                x.set_coefficients(x_coord);
-                y.set_coefficients(y_coord);
-                z.set_coefficients(z_coord);
-                for (int i = 0; i < 4; i++)
-                {
-                    for (int j = 0; j < 4; j++)
+                    for (int k = 0; k < 4; k++)
                     {
-                        for (int k = 0; k < 4; k++)
+                        double xi = gauss_points[i];
+                        double eta = gauss_points[j];
+                        double zeta = gauss_points[k];
+                        double weight = w[i] * w[j] * w[k];
+
+                        // Точное решение
+                        double x_value = x.value_with_coef({xi, eta, zeta});
+                        double y_value = y.value_with_coef({xi, eta, zeta});
+                        double z_value = z.value_with_coef({xi, eta, zeta});
+                        double u_exact = true_function({x_value, y_value, z_value}, t.back());
+
+                        // Численное решение
+                        double u_num = 0.0;
+                        for (int ii = 0; ii < 8; ii++)
                         {
-                            double xi = gauss_points[i];
-                            double eta = gauss_points[j];
-                            double zeta = gauss_points[k];
-                            double weight = w[i] * w[j] * w[k];
-
-                            // Точное решение
-                            double x_value = x.value_with_coef({xi, eta, zeta});
-                            double y_value = y.value_with_coef({xi, eta, zeta});
-                            double z_value = z.value_with_coef({xi, eta, zeta});
-                            double u_exact = true_function({x_value, y_value, z_value}, current_time);
-
-                            // Численное решение
-                            double u_num = 0.0;
-                            for (int ii = 0; ii < 8; ii++)
-                            {
-                                int node_idx = element.get_node_indexes()[ii];
-                                double psi = element.value_of_i_func(ii, xi, eta, zeta);
-                                u_num += solution[current_time][node_idx] * psi;
-                            }
-
-                            // Матрица Якоби и определитель
-                            Matrix J = element.computeJacobi(grid.nodes, {xi, eta, zeta});
-                            double detJ = fabs(J.determinant());
-
-                            double diff = u_exact - u_num;
-                            error_sq += diff * diff * weight * detJ;
-                            volume += weight * detJ;
+                            int node_idx = element.get_node_indexes()[ii];
+                            double psi = element.value_of_i_func(ii, xi, eta, zeta);
+                            u_num += solution.back()[node_idx] * psi;
                         }
+
+                        // Матрица Якоби и определитель
+                        Matrix J = element.computeJacobi(grid.nodes, {xi, eta, zeta});
+                        double detJ = fabs(J.determinant());
+
+                        double diff = u_exact - u_num;
+                        error_sq += diff * diff * weight * detJ;
+                        volume += weight * detJ;
                     }
                 }
             }
+        }
 
         return sqrt(error_sq / volume);
     }
@@ -226,8 +224,6 @@ public:
     vector<double> fillRightPart(const Grid &grid, int index, double t)
     {
         vector<double> res(8);
-        if (right_part({1, 1, 1}) == 0.0)
-            return res;
 
         const Element &element = grid.elements[index];
 

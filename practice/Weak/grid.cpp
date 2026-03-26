@@ -1,0 +1,146 @@
+#pragma once
+#include <iostream>
+#include <fstream>
+#include <cmath>
+#include <vector>
+#include <iomanip>
+
+#include "element.cpp"
+
+using namespace std;
+
+class Grid
+{
+
+public:
+    int n;
+    vector<Node> nodes;
+    vector<Element> elements;
+
+    Grid() = default;
+
+    // Конструктор с загрузкой из файлов
+    Grid(const string &nodes_file, const string &elements_file)
+    {
+        read_node(nodes_file);
+        read_elements(elements_file);
+    }
+
+    void read_node(const string &filename)
+    {
+        ifstream in(filename);
+        if (!in.is_open())
+            throw runtime_error("Не удалось открыть файл: " + filename);
+
+        int n;
+        double x;
+        in >> n;
+        for (int i = 0; i < n; i++)
+        {
+            in >> x;
+            nodes.emplace_back(i, x);
+        }
+    }
+
+    void read_elements(const string &filename)
+    {
+        ifstream in(filename);
+        if (!in.is_open())
+            throw runtime_error("Не удалось открыть файл: " + filename);
+
+        int n;
+        int node1, node2, area;
+        in >> n;
+        for (int i = 0; i < n; i++)
+        {
+            in >> node1 >> node2 >> area;
+            elements.emplace_back(i, area, vector<int>{node1, node2});
+        }
+    }
+    const Element &get_element(int i) const
+    {
+        return elements[i];
+    }
+
+    const Node &get_node(int i) const
+    {
+        return nodes[i];
+    }
+
+    int get_num_elements() const
+    {
+        return elements.size();
+    }
+
+    int get_num_nodes() const
+    {
+        return nodes.size();
+    }
+
+    // void print_global(int i){
+    //     elements[i].print_global_numbers();
+    // }
+
+    void print_grid() const
+    {
+        for (const Node &node : nodes)
+            node.print();
+    }
+
+    void print_elements() const
+    {
+        for (const Element element : elements)
+            element.print();
+    }
+
+    void generate_grid(const string &filename,
+                       double x_start, double x_end, int x_points)
+    {
+        ofstream out(filename);
+        if (!out.is_open())
+        {
+            throw runtime_error("Не удалось создать файл: " + filename);
+        }
+
+        double x_step = (x_end - x_start) / (x_points - 1);
+
+        int total_points = x_points;
+        out << total_points << endl;
+
+        for (int i = 0; i < x_points; i++)
+        {
+            double x = x_start + i * x_step;
+            out << setprecision(15) << x << endl;
+        }
+    }
+
+    void generate_elements_grid(const string &filename, int x_points)
+    {
+        ofstream out(filename);
+        if (!out.is_open())
+        {
+            throw runtime_error("Не удалось создать файл: " + filename);
+        }
+
+        out << (x_points - 1) << endl;
+
+        for (int i = 0; i < x_points - 1; i++)
+        {
+            out << i << " " << i + 1 << " " << 1.0 << endl;
+        }
+    }
+
+    void refill(double x_start, double x_end, int x_points)
+    {
+        n = x_points;
+
+        generate_grid("tests/my_grid.txt",
+                      x_start, x_end, x_points);
+        generate_elements_grid("tests/elements.txt", x_points);
+        
+        nodes.clear();
+        elements.clear();
+        read_node("tests/my_grid.txt");
+        read_elements("tests/elements.txt");
+    }
+};

@@ -132,6 +132,9 @@ public:
         build_matrix_portrait(grid);
     }
 
+    GlobalMatrix(const SparseMatrix& other) : SparseMatrix(other) {}
+
+
     GlobalMatrix(int size)
     {
         n = size;
@@ -229,7 +232,7 @@ public:
         }
     }
     // Метод для добавления локальной матрицы в глобальную
-    void add_local_matrix(const LocalMatrix &local_mat, const vector<int> &global_indices)
+    void add_local_matrix(const LocalMatrix &local_mat, const vector<int> &global_indices, double scalar = 1.0)
     {
         for (int i = 0; i < 8; ++i)
         {
@@ -237,7 +240,7 @@ public:
             for (int j = 0; j < 8; ++j)
             {
                 int col = global_indices[j];
-                double value = local_mat[i][j];
+                double value = local_mat[i][j] * scalar;
 
                 // Находим позицию в глобальной матрице
                 for (int k = row_ptr[row]; k < row_ptr[row + 1]; ++k)

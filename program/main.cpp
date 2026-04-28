@@ -2,22 +2,21 @@
 #include <vector>
 #include <string>
 
-#include "system.cpp"
+
+#include "time_series.cpp"
 
 using namespace std;
 
 int main()
 {
     Grid gr;
-    gr.refill(0, 1, 4,
-              0, 1, 4,
-              0, 1, 4);
+    gr.refill(0, 1, 6,
+              0, 1, 7,
+              0, 1, 10);
 
-    System s(gr, {0.0, 0.25, 0.5, 0.75, 1.0});
-    s.generateAllConditions({{1, 2, 3, 4, 5, 6}, {}, {}});
-    s.solve(gr, 1e-14, 10000);
-    s.printSolutionWithError(gr);
-    s.outputSolutionInFile("tests/solution.txt");
-    // cout << setprecision(15) << s.compute_l2_error(gr);
+    TimeSeries ts(0.0, 1.0, 50);
+    ts.solve(gr);
+    // ts.printSolution();
+    ts.printSolutionInFile("tests/solution.txt");
     return 0;
 }

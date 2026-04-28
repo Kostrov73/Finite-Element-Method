@@ -1,37 +1,36 @@
 #pragma once
 #include <iostream>
-#include <fstream>
 #include <vector>
-#include <string>
 #include <cmath>
 
 using namespace std;
 
-double true_function(vector<double> point, double t = 0)
+double true_function(vector<double> point, double t)
 {
     double x = point[0];
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return x + z + pow(t, 2.0);
+    return x + z + t;
 }
 
-double u_0(vector<double> point)
+double right_part(vector<double> point, double t)
 {
     double x = point[0];
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return x + z;
+    return 1.0;
 }
 
-double right_part(vector<double> point, double t = 0)
+vector<double> u_0(const Grid &grid, double t0)
 {
-    double x = point[0];
-    double y = point[1];
-    double z = point[2];
-    // f Formula:
-    return 2.0 * t;
+    vector<double> u0(grid.get_num_nodes());
+    for (int i = 0; i < grid.get_num_nodes(); ++i)
+    {
+        u0[i] = true_function(grid.nodes[i].get_coordinate(), t0);
+    }
+    return u0;
 }
 
 double lambda(int i, double t = 0)
@@ -64,17 +63,17 @@ double g(int idx, vector<double> point, double t)
     switch (idx)
     {
     case 1:
-        return x + pow(t, 2.0);
+        return true_function(point, t);
     case 2:
-        return x + 1 + pow(t, 2.0);
+        return true_function(point, t);
     case 3:
-        return z + pow(t, 2.0);
+        return true_function(point, t);
     case 4:
-        return 1 + z + pow(t, 2.0);
+        return true_function(point, t);
     case 5:
-        return x + z + pow(t, 2.0);
+        return true_function(point, t);
     case 6:
-        return x + z + pow(t, 2.0);
+        return true_function(point, t);
     default:
         return 0;
     }

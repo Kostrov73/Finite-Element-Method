@@ -6,6 +6,7 @@
 
 #include "special_matrix.cpp"
 #include "bound.cpp"
+#include "preconditioner.cpp"
 
 #define COLOR_RED "\033[31m"
 #define COLOR_GREEN "\033[32m"
@@ -17,11 +18,10 @@ class System
 {
     int n;
     int x_n, y_n, z_n;
-    vector<double> t;
 
     GlobalMatrix gm;
     vector<double> f;
-    vector<vector<double>> solution;
+    vector<double> solution;
 
 public:
     System(const Grid &gr) : gm(gr), n(gr.nodes.size()), f(n), solution(n)
@@ -31,23 +31,7 @@ public:
         z_n = gr.z_n;
     }
 
-    System(const Grid &gr, vector<double> time_v) : gm(gr), n(gr.nodes.size()), f(n), solution(n), t(time_v)
-    {
-        x_n = gr.x_n;
-        y_n = gr.y_n;
-        z_n = gr.z_n;
-
-        solution.resize(t.size(), vector<double>(n, 0.0));
-        solution[0].resize(n, 0.0);
-
-        for (int node_index = 0; node_index < n; node_index++)
-        {
-            vector<double> coord = gr.nodes[node_index].get_coordinate();
-            solution[0][node_index] = u_0(coord); // Просто присваивание
-        }
-    }
-
-    void accountingConditions(const Grid &gr, double current_time)
+    void accountingBoundaryConditions(const Grid &gr, double current_time)
     {
         accountingSecondBoundaryConditions(gr, current_time);
         accountingThirdBoundaryConditions(gr, current_time);
@@ -56,49 +40,55 @@ public:
         // printRightPart();
     }
 
-    void solve(const Grid &gr, double tolerance = 1e-14, int max_iterations = 10000)
+    vector<double> solveStep(const Grid &gr, double t_prev, double t_curr,
+                             const vector<double> &u_prev,
+                             double tol, int max_iter)
     {
-        GlobalMatrix rgm(gr);
-        vector<double> prev_f, matr_f;
-        double d_t;
+        double dt = t_curr - t_prev;
 
-        prev_f = assembleGlobalForceVector(gr, t[0]);
-        for (int i = 1; i < t.size(); i++)
-        {
-            GlobalMatrix M(gr), K(gr);
-            d_t = t[i] - t[i - 1];
+        GlobalMatrix M(gr), K(gr);
+        M.assembleGlobalMass(gr, t_curr);
+        K.assembleGlobalStiffness(gr, t_curr);
 
-            M.assembleGlobalMass(gr, t[i]);
-            K.assembleGlobalStiffness(gr, t[i]);
-            // G.assembleGlobalReaction(gr, t[i]);
+        gm = M + (dt / 2.0) * K;             // левая часть
+        GlobalMatrix B = M - (dt / 2.0) * K; // часть правой части
 
-            gm = M + (d_t / 2.0) * K;
-            rgm = M - (d_t / 2.0) * K;
+        vector<double> F_prev = assembleGlobalForce(gr, t_prev);
+        vector<double> F_curr = assembleGlobalForce(gr, t_curr);
 
-            f = prev_f;
-            prev_f = assembleGlobalForceVector(gr, t[i]);
+        vector<double> Bu = B * u_prev;
+        for (int i = 0; i < n; ++i)
+            f[i] = Bu[i] + (dt / 2.0) * (F_curr[i] + F_prev[i]);
 
-            matr_f = rgm * solution[i - 1];
-            for (int ii = 0; ii < n; ii++)
-                f[ii] = d_t / 2.0 * (f[ii] + prev_f[ii]) + matr_f[ii];
+        accountingBoundaryConditions(gr, t_curr);
 
-            accountingConditions(gr, t[i]);
-            solution[i] = solveConjugateGradient(tolerance, max_iterations);
-        }
+        // ILU0Preconditioner precon(gm); // строит ILU0-разложение
+        // solution = solveGMRES(tol, max_iter, 10, precon);
+
+        solution = solveLU(tol);
+
+        return solution;
     }
 
-    void outputSolutionInFile(const string &filename)
+    Matrix toDenseMatrix(const GlobalMatrix &gm) const
+    {
+        Matrix dense(n, n);
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j)
+                dense[i][j] = gm.get(i, j);
+        return dense;
+    }
+
+    void printSolutionInFile(const string &filename)
     {
         ofstream out(filename);
         if (!out.is_open())
         {
             throw runtime_error("Не удалось создать файл: " + filename);
         }
-        for (int i = 0; i < t.size(); i++)
+        for (int i = 0; i < n; i++)
         {
-            for (int j = 0; j < n; j++)
-                out << setprecision(15) << solution[i][j] << " ";
-            out << endl;
+            out << setprecision(15) << solution[i] << " ";
         }
     }
 
@@ -112,43 +102,43 @@ public:
 
     void printSolution()
     {
-        for (vector<double> i : solution)
-            for (double j : i)
-                cout << setprecision(15) << j << endl;
+        for (auto i : solution)
+            cout << setprecision(15) << i << " ";
         cout << endl;
     }
 
-    void printSolutionWithError(const Grid &grid)
+    void printSolutionWithError(const Grid &grid, double t)
     {
         cout << "SOLUTION" << endl;
         cout << setw(2) << "Node"
              << setw(15) << "Numerical" << setw(15) << "Analytical"
              << setw(10) << "Error" << endl;
         cout << string(70, '-') << endl;
-        for (int i = 0; i < t.size(); i++)
-            for (int j = 0; j < n; j++)
+
+        for (int i = 0; i < solution.size(); i++)
+        {
+            const Node &n = grid.nodes[i];
+            double AS = true_function(n.get_coordinate(), t);
+            double error = fabs(solution[i] - AS);
+
+            if (error <= 1e-14)
+                error = 0;
+
+            cout << fixed << setw(4) << i << " &"
+                 << setw(10) << setprecision(3) << solution[i] << " &"
+                 << setw(15) << AS << " &";
+
+            char a = 92;
+            if (error == 0)
+                cout << COLOR_GREEN << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
+            else
             {
-                const Node &node = grid.nodes[j];
-                double AS = true_function(node.get_coordinate(), t[i]);
-                double error = fabs(solution[i][j] - AS);
-
-                if (error <= 1e-14)
-                    error = 0;
-
-                cout << fixed << setw(4) << j << " &"
-                     << setw(10) << setprecision(3) << solution[i][j] << " &"
-                     << setw(15) << AS << " &";
-
-                if (error == 0)
-                    cout << COLOR_GREEN << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
-                else
-                {
-                    cout << COLOR_RED << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
-                }
+                cout << COLOR_RED << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
             }
+        }
     }
-
-    double compute_l2_error(const Grid &grid) const
+    // В классе System добавьте метод:
+    double computeL2Error(const Grid &grid, double t) const
     {
         double error_sq = 0.0;
         double volume = 0.0;
@@ -162,6 +152,7 @@ public:
                                   0.32607257743127308,
                                   0.32607257743127308,
                                   0.17392742256872692};
+
         for (const auto &element : grid.elements)
         {
             vector<double> x_coord, y_coord, z_coord, coord(3);
@@ -195,7 +186,7 @@ public:
                         double x_value = x.value_with_coef({xi, eta, zeta});
                         double y_value = y.value_with_coef({xi, eta, zeta});
                         double z_value = z.value_with_coef({xi, eta, zeta});
-                        double u_exact = true_function({x_value, y_value, z_value}, t.back());
+                        double u_exact = true_function({x_value, y_value, z_value}, t);
 
                         // Численное решение
                         double u_num = 0.0;
@@ -203,7 +194,7 @@ public:
                         {
                             int node_idx = element.get_node_indexes()[ii];
                             double psi = element.value_of_i_func(ii, xi, eta, zeta);
-                            u_num += solution.back()[node_idx] * psi;
+                            u_num += solution[node_idx] * psi;
                         }
 
                         // Матрица Якоби и определитель
@@ -283,7 +274,7 @@ public:
         return res;
     }
 
-    vector<double> assembleGlobalForceVector(const Grid &grid, double t)
+    vector<double> assembleGlobalForce(const Grid &grid, double t)
     {
         vector<double> local_force, return_force(grid.nodes.size(), 0.0);
         for (int i = 0; i < grid.elements.size(); i++)
@@ -590,7 +581,7 @@ public:
         throw runtime_error(error_msg);
     }
 
-    void accountingFirstBoundaryConditions(const Grid &grid, double t = 0)
+    void accountingFirstBoundaryConditions(const Grid &grid, double t)
     {
         ifstream in("tests/boundary_conditions_1.txt");
         if (!in.is_open())
@@ -631,11 +622,11 @@ public:
                         f[other_node] -= gm.get(other_node, node) * boundary_value;
                         gm.set_to(node, other_node, 0.0);
                         gm.set_to(other_node, node, 0.0);
-                    }
 
-                // Устанавливаем диагональ и правую часть для граничного узла
-                gm.set_to(node, node, 1.0);
-                f[node] = boundary_value;
+                        // Устанавливаем диагональ и правую часть для граничного узла
+                        gm.set_to(node, node, 1.0);
+                        f[node] = boundary_value;
+                    }
             }
         }
     }
@@ -734,49 +725,8 @@ public:
         return sqrt(dotProduct(v, v));
     }
 
-    // Решение СЛАУ методом сопряженных градиентов
-    vector<double> solveConjugateGradient(double eps, int max_iter)
-    {
-        vector<double> x(n, 0.0); // начальное приближение
-        vector<double> r(n), p(n), Ap(n);
-
-        // Вычисляем начальную невязку: r = b - Ax (где b - вектор f)
-        r = gm * x;
-        for (int i = 0; i < n; i++)
-            r[i] = f[i] - r[i];
-        p = r;
-
-        double r_old = dotProduct(r, r);
-        if (r_old == 0.0)
-            return x;
-
-        for (int iter = 0; iter < max_iter; iter++)
-        {
-            Ap = gm * p;
-            double denom = dotProduct(p, Ap);
-            if (abs(denom) < 1e-16)
-                break; // избегаем деления на 0
-
-            double alpha = r_old / denom;
-            for (int i = 0; i < n; i++)
-                x[i] += alpha * p[i];
-            for (int i = 0; i < n; i++)
-                r[i] -= alpha * Ap[i];
-
-            double r_new = dotProduct(r, r);
-            if (sqrt(r_new) < eps)
-            {
-                cout << "Converged in " << iter + 1 << " iterations\n";
-                return x;
-            }
-
-            double beta = r_new / r_old;
-            for (int i = 0; i < n; i++)
-                p[i] = r[i] + beta * p[i];
-            r_old = r_new;
-        }
-
-        cout << "Did not converge in " << max_iter << " iterations\n";
-        return x;
-    }
+    // Решатели
+    vector<double> solveLU(double tol);
+    vector<double> solveGMRES(double eps, int max_iter, int m);
+    vector<double> solveGMRES(double eps, int max_iter, int m, ILU0Preconditioner &M);
 };

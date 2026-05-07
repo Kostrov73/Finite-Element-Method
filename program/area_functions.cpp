@@ -11,7 +11,7 @@ double true_function(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return x + z + t;
+    return sin(M_PI * t);
 }
 
 double right_part(vector<double> point, double t)
@@ -20,7 +20,7 @@ double right_part(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return 1.0;
+    return M_PI * cos(M_PI * t);
 }
 
 vector<double> u_0(const Grid &grid, double t0)
@@ -47,11 +47,6 @@ double lambda(int i, double t = 0)
 double sigma(int i, double t = 0)
 {
     return 1.0;
-}
-
-double gamma(int i, double t = 0)
-{
-    return 0.0;
 }
 
 double g(int idx, vector<double> point, double t)

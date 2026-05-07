@@ -10,11 +10,11 @@ using namespace std;
 int main()
 {
     Grid gr;
-    gr.refill(0, 1, 6,
-              0, 1, 7,
-              0, 1, 10);
+    gr.refill(0, 1, 5,
+              0, 1, 5,
+              0, 1, 5);
 
-    TimeSeries ts(0.0, 1.0, 50);
+    TimeSeries ts(0.0, 5.0, 33);
     ts.solve(gr);
     // ts.printSolution();
     ts.printSolutionInFile("tests/solution.txt");

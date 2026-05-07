@@ -1,0 +1,1008 @@
+\documentclass[a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[english, russian]{babel}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{geometry}
+\usepackage{array}
+
+\usepackage{amsmath}    % основные математические команды
+\usepackage{amssymb}    % математические символы
+\usepackage{amsfonts}   % математические шрифты
+\usepackage{bm}         % жирные математические символы
+\usepackage{mathtools}  % расширения для amsmath
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{floatrow}
+\usepackage{wrapfig}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\lstset{
+    language=C++,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{red},
+    backgroundcolor=\color{gray!10},
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    extendedchars=true,
+    inputencoding=utf8
+}
+
+
+
+\geometry{left=2cm, right=2cm, top=2cm, bottom=2cm}
+
+\begin{document}
+
+\newcommand{\grad}{\operatorname{grad}}
+
+
+\begin{titlepage}
+    \centering
+    
+    
+    {\normalsize
+    Федеральное государственное бюджетное образовательное \\
+    учреждение высшего образования \\
+    \vspace{0.2cm}
+    «НОВОСИБИРСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»
+    }
+    
+    \vspace{8.5cm}
+    
+    {\normalsize \bfseries Кафедра прикладной математики}
+    
+    \vspace{0.3cm}
+    
+    \vspace{1.5cm}
+    
+    {\Large \bfseries КУРСОВОЙ ПРОЕКТ}
+    
+    \vspace{0.3cm}
+    
+    {\normalsize по курсу}
+    
+    \vspace{0.3cm}
+    
+    {\Large \bfseries «Численные методы»}
+    
+    \vspace{2cm}
+    
+    \hspace*{0.5\textwidth}
+    \begin{tabular}{>{\bfseries}ll}
+    Группа: & ПМ-32 \\
+    & \\
+    Студент: & Кострикин Андрей Вячеславович \\
+    \end{tabular}
+    
+    
+    \vfill
+    
+    {\normalsize \bfseries Новосибирск \\ \the\year}
+    
+  \end{titlepage}
+  
+  
+  
+  \section{Постановка задачи}
+
+
+  $\textbf{Вариант 3}$
+  
+  МКЭ для уравнения параболического типа в декартовой системе координат, схема Кранка-Николсона по времени. 
+  Базисные функции линейные на призмах с четырехгольным основанием (основание призмы в координатах (x, y)). 
+  Краевые условия всех типов. Коэффициент диффузии lambda – кусочно-постоянная функция.
+  \subsection{Решаемое уравнение, краевые условия и расчетная область}
+  
+  
+  Эллиптическая краевая задача для функции \( u \) определяется дифференциальным уравнением  
+  \begin{equation}
+    \sigma \frac{\partial u}{\partial t} - \operatorname{div} \left( \lambda \grad u \right) = f, \tag{2.1}
+  \end{equation}  
+  заданным в некоторой области \( \Omega \) с границей  
+  \(
+  S = S_1 \cup S_2 \cup S_3,
+  \)
+  и краевыми условиями  
+  \[
+  u|_{S_1} = g, \tag{2.2} \\
+  \]
+  \[
+  \lambda \left. \frac{\partial u}{\partial n} \right|_{S_2} = \theta, \tag{2.2}
+  \]
+  
+
+\[
+\lambda \frac{\partial u}{\partial n} \bigg|_{S_3} + \alpha u \bigg|_{S_3} = \beta, \tag{2.3}
+\]
+
+в которых \( u \bigg|_{S_i} \) --- значение искомой функции \( u \) на границе \( S_i \), а
+$\frac{\partial u}{\partial n} \bigg|_{S_i}$ --- значение на  $S_i$ производной функции $u$ по направлению
+внешней нормали к поверхности \( S_i \), \( i = 1, 2, 3 \). Коэффициент \( \lambda \) в уравнении (2.1) часто называют коэффициентом диффузии.
+
+В декартовой системе координат {x,y} это уравнение может быть записано в виде
+\[ 
+\sigma \frac{\partial u}{\partial t} 
+- \frac{\partial}{\partial x} \Bigg( \lambda \frac{\partial u}{\partial x} \Bigg) 
+- \frac{\partial}{\partial y} \Bigg( \lambda \frac{\partial u}{\partial y} \Bigg) 
+- \frac{\partial}{\partial z} \Bigg( \lambda \frac{\partial u}{\partial z} \Bigg) 
+ = f
+\]
+
+\section{Теоретическая часть}
+
+\subsection{Дискретизация по времени}
+Введём неравномерную сетку:
+\[
+0 = t_0 < t_1 < \dots < t_N = T, \qquad \tau_k = t_k - t_{k-1}, \quad k=1,\dots,N.
+\]
+На каждом интервале $[t_{k-1}, t_k]$ аппроксимируем производную по времени центральной разностью в точке $t_{k-1/2}$ (полуцелый слой):
+\[
+\frac{\partial u}{\partial t}\Big|_{t_{k-1/2}} \approx \frac{u^k - u^{k-1}}{\tau_k},\qquad 
+\nabla\!\cdot\!(\lambda\nabla u)\big|_{t_{k-1/2}} \approx \frac12\Bigl(\nabla\!\cdot\!(\lambda\nabla u^{k-1}) + \nabla\!\cdot\!(\lambda\nabla u^{k})\Bigr),
+\]
+\[
+f^{k-1/2} \approx \frac12\bigl(f^{k-1}+f^{k}\bigr).
+\]
+Подстановка в исходное уравнение даёт:
+\[
+\sigma\frac{u^{k}-u^{k-1}}{\tau_k} - \frac12\Bigl( \nabla\!\cdot\!(\lambda\nabla u^{k-1}) + \nabla\!\cdot\!(\lambda\nabla u^{k}) \Bigr) = \frac12\bigl(f^{k-1}+f^{k}\bigr).
+\]
+
+\subsection{Вариационная постановка}
+Умножим уравнение на пробную функцию $v \in H^1(\Omega)$ и проинтегрируем по $\Omega$:
+\[
+\frac{\sigma}{\tau_k}\int_\Omega (u^{k}-u^{k-1})v\,d\Omega - \frac12\int_\Omega \nabla\!\cdot\!(\lambda\nabla u^{k-1})v\,d\Omega - \frac12\int_\Omega \nabla\!\cdot\!(\lambda\nabla u^{k})v\,d\Omega = \frac12\int_\Omega (f^{k-1}+f^{k})v\,d\Omega.
+\]
+Применим интегрирование по частям к дивергентным членам, учитывая граничные условия:
+\[
+\int_\Omega \nabla\!\cdot\!(\lambda\nabla u)v\,d\Omega = -\int_\Omega \lambda\nabla u\cdot\nabla v\,d\Omega + \int_{\partial\Omega} \lambda\frac{\partial u}{\partial n}v\,dS.
+\]
+Подстановка граничного условия $\lambda\frac{\partial u}{\partial n} = \beta(u_\beta - u)$ приводит к слабой форме:
+\[
+\frac{\sigma}{\tau_k}\int_\Omega (u^{k}-u^{k-1})v\,d\Omega + \frac12\int_\Omega \lambda\nabla u^{k-1}\!\cdot\!\nabla v\,d\Omega + \frac12\int_\Omega \lambda\nabla u^{k}\!\cdot\!\nabla v\,d\Omega
+\]
+\[
++ \frac12\int_{\partial\Omega} \beta u^{k-1}v\,dS + \frac12\int_{\partial\Omega} \beta u^{k}v\,dS = \frac12\int_\Omega (f^{k-1}+f^{k})v\,d\Omega + \frac12\int_{\partial\Omega} \beta u_\beta^{k-1}v\,dS + \frac12\int_{\partial\Omega} \beta u_\beta^{k}v\,dS.
+\]
+
+
+\subsection{Конечно-элементная аппроксимация}
+Аппроксимируем решение на каждом временном слое в виде разложения по базисным функциям $\psi_j$:
+\[
+u^{k}(x,y) \approx \sum_{j=1}^n q_j^{k} \psi_j(x,y), \qquad v = \psi_i.
+\]
+Введём стандартные матрицы и векторы:
+\[
+M_{ij} = \sigma\int_\Omega \psi_j\psi_i\,d\Omega, \quad
+G_{ij} = \int_\Omega \lambda\nabla\psi_j\!\cdot\!\nabla\psi_i\,d\Omega, \quad
+M^{\partial}_{ij} = \int_{\partial\Omega} \beta \psi_j\psi_i\,dS,
+\]
+\[
+b_i^{k} = \int_\Omega f^{k}\psi_i\,d\Omega + \int_{\partial\Omega} \beta u_\beta^{k}\psi_i\,dS.
+\]
+Подстановка в слабую форму даёт систему алгебраических уравнений:
+\[
+\frac{1}{\tau_k} M (q^{k}-q^{k-1}) + \frac12 G q^{k-1} + \frac12 G q^{k} + \frac12 M^{\partial} q^{k-1} + \frac12 M^{\partial} q^{k} = \frac12 (b^{k-1}+b^{k}).
+\]
+
+\subsection{Матричная форма для вычислений}
+Сгруппируем неизвестные $q^{k}$ (слой $t_k$) в левой части, известные $q^{k-1}$ — в правой:
+\[
+\left( \frac{1}{\tau_k} M + \frac12 G + \frac12 M^{\partial} \right) q^{k}
+= \left( \frac{1}{\tau_k} M - \frac12 G - \frac12 M^{\partial} \right) q^{k-1} + \frac12 (b^{k-1}+b^{k}).
+\]
+Умножая на $\tau_k$, получаем окончательный вид схемы Кранка–Николсона:
+\[
+\boxed{\left( M + \frac{\tau_k}{2}\,(G+M^{\partial}) \right) q^{k}
+= \left( M - \frac{\tau_k}{2}\,(G+M^{\partial}) \right) q^{k-1} + \frac{\tau_k}{2}\,(b^{k-1}+b^{k})}.
+\]
+
+
+\section{Учёт краевых условий}
+\subsection{Вторые и третье краевые условия}
+
+Вначале учитываются вторые и третьи краевые условия. Элементы матрицы и вектора правой части конечноэлементной СЛАУ представляют собой сумму объёмных и поверхностных интегралов:
+
+\[
+A_{ij} = A_{ij}^{\Omega} + A_{ij}^{S_3}, \quad b_i = b_i^{\Omega} + b_i^{S_2} + b_i^{S_3}.
+\]
+
+Слагаемые $A_{ij}^{S_3}$, $b_i^{S_2}$ и $b_i^{S_3}$ будем считать конечными элементами, размерность которых на единицу меньше размерности задачи. В нашей задаче эти элементы "--- грани. 
+Таким образом, поверхностные интегралы, так же как и объёмные, могут быть вычислены как сумма интегралов по конечным элементам меньшей размерности:
+
+\[
+A_{ij}^{S_3} = \int_{S_3} \beta \psi_j \psi_i \, dS = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta \psi_j \psi_i \, dS,
+\]
+
+\[
+b_i^{S_2} = \sum_{m=1}^{M^{S_2}} \int_{S_2^m} \theta \psi_i \, dS, \quad 
+b_i^{S_3} = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta u_\beta \psi_i \, dS,
+\]
+
+где $M^{S_2}, M^{S_3}$ --- количество граней, на которых заданы вторые и третьи краевые условия соответственно. Интеграллы считаются методом Гаусса 2$\times$2.
+
+\subsection{Учёт первых краевых условий}
+
+Учёт первых краевых условий, проводится после полной сборки глобальной матрицы и правой части (включая учёт естественных краевых условий — условий второго и третьего рода).
+Таким образом, фактически из сгенерированной СЛАУ должны быть исключены уравнения с теми номерами, которые являются номерами узлов, лежащих на границе с краевыми условиями первого рода, 
+а весам с этими номерами присвоены значения первого краевого условия в соответствующих узлах сетки. 
+На место исключенных уравнений нужно поставить уравнения вида \( q_i = u_g(x_i, y_i) \) (где \( (x_i, y_i) \) — координаты узла с глобальным номером \( i \), который лежит на границе с краевым условием первого рода), 
+т.~е. в матрице СЛАУ в \( i \)-й строке и \( i \)-м столбце на место диагонального элемента ставится единица, все недиагональные элементы этой строки и столбца обнуляются, \( i \)-й компоненте вектора правой части присваивается значение \( u_g(x_i, y_i) \),
+а из $j$-й компоненты отнимается значение $A[j, i] * u_g$.
+
+\section{Структура программы}
+
+\subsection{Описание классов}
+\textbf{Node} — класс, представляющий узел сетки с координатами и индексом.\\
+Методы: получение координат и индекса узла.
+
+\textbf{Element} — класс, представляющий конечный элемент (шестигранник с 8 узлами). \\
+Методы: вычисление базисных функций и их градиентов в локальных координатах, вычисление Якобиана.
+
+\textbf{Grid} — класс, управляющий сеткой, содержащий узлы и элементы.\\
+Методы: генерация равномерной сетки, чтение сетки из файлов, создание топологии элементов.
+
+\textbf{Matrix} и \textbf{SparseMatrix} — классы для работы с плотными и разреженными матрицами.\\
+Методы: основные матричные операции, операции с разреженными матрицами в CSR формате.
+
+\textbf{LocalMatrix} и \textbf{GlobalMatrix} — классы для хранения и сборки локальных и глобальных матриц жёсткости и масс.\\
+Методы: заполнение локальных матриц, сборка глобальной системы уравнений.
+
+\textbf{FiniteFunctions} и производные классы \textbf{FiniteElementFunctions} и \textbf{FiniteBoundFunctions} — реализация базисных функций.\\
+Методы: вычисление значений и градиентов базисных функций.
+
+\textbf{Bound} — класс для представления граней элементов с краевыми условиями.\\
+Методы: вычисление Якобиана на границах, определение типов границ.
+
+\textbf{System} — главный класс, осуществляющий решение задачи.\\
+Методы: сборка глобальной системы, учёт краевых условий, решение СЛАУ методом сопряжённых градиентов, вывод результата.
+
+Программа использует линейные базисные функции на прямых призмах с четырёхугольным основанием, численное интегрирование по Гауссу, разреженное хранение матрицы в CSR формате и решает СЛАУ методом GMRES с ILU(0) предобуславливанием.
+
+\subsection{Форматы хранения данных}
+
+\textbf{Формат хранения узлов:} Файл содержит в первой строке число $N$ — общее количество узлов сетки, после чего в каждой из следующих $N$ строк записаны три числа с плавающей точкой — координаты $x$, $y$, $z$ соответствующего узла.
+
+\textbf{Формат хранения элементов:} Файл содержит в первой строке число $M$ — общее количество конечных элементов, после чего в каждой из следующих $M$ строк записаны 9 чисел: 8 индексов узлов, образующих элемент (в глобальной нумерации), и номер области, к которой принадлежит элемент.
+
+\textbf{Формат хранения краевых условий:} Для каждого типа краевых условий создаётся отдельный файл (\texttt{boundary\_conditions\_1.txt}, \texttt{boundary\_conditions\_2.txt}, \texttt{boundary\_conditions\_3.txt}). Файл начинается с числа $K$ — количества граней, на которых задано соответствующее краевое условие, после чего в каждой из следующих $K$ строк записаны 5 значений: 4 индекса узлов грани и номер области, к которой принадлежит грань.
+
+\subsection{Функции коэффициентов и правой части}
+
+В файле \texttt{area\_functions.cpp} определены функции, задающие коэффициенты дифференциального уравнения и краевых условий в зависимости от номера области (area) и пространственных координат.
+
+\textbf{Функция getRightPart} — задаёт правую часть уравнения ($f$) в зависимости от координат точки.
+
+\textbf{Функция lambda} — задаёт коэффициент диффузии ($\lambda$) в зависимости от номера области.
+
+\textbf{Функция sigma} — задаёт коэффициент при производной по времени ($\sigma$) в зависимости от номера области.
+
+\textbf{Функция g} — задаёт значения краевых условий первого рода ($u|_{S_1} = g$) в зависимости от номера области и координат точки. Различные значения заданы для областей с номерами от 1 до 6.
+
+\textbf{Функция teta} — задаёт значения краевых условий второго рода ($\lambda \frac{\partial u}{\partial n} |_{S_2}= \theta$) в зависимости от номера области и координат точки. Различные значения заданы для областей с номерами от 1 до 6.
+
+\textbf{Функция alpha} — задаёт коэффициент $\alpha$ в краевых условиях третьего рода ($\lambda \frac{\partial u}{\partial n}|_{S_3} + \alpha u |_{S_3}= \beta$).
+
+\textbf{Функция beta} — задаёт коэффициент $\beta$ в краевых условиях третьего рода.
+
+
+\section{Тестирование программы}
+\subsection{Тесты на работоспособность}
+\(div\, grad\, u = f\) \\
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{0em}
+    \includegraphics[width=\linewidth]{pictures/plot_1.png}
+    \label{fig:mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = xy\ (z = 0)$ \\[5pt]
+        $u|_{s_2} = xy + y + x\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = y + yz + z\ (x = 1)$ \\[5pt]
+        $u|_{s_5} = xz\ (y = 0)$ \\[5pt]
+        $u|_{s_6} = x + z + xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:nodes}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{cccc}
+        \toprule
+        n & q & $q*$ & $q-q* $ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        3 & 1 & 1 & 0.00E+00 \\[5pt]
+        4 & 0 & 0 & 0.00E+00 \\[5pt]
+        5 & 1 & 1 & 0.00E+00 \\[5pt]
+        6 & 1 & 1 & 0.00E+00 \\[5pt]
+        7 & 3 & 3 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+    \label{tab:nodes}
+\end{minipage}
+
+  \vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+6 
+1 0 1 2 3 1  
+1 0 2 4 6 2  
+1 4 5 6 7 3  
+1 0 3 5 7 4  
+1 0 1 4 5 5  
+1 2 3 6 7 6
+\end{verbatim}
+\end{minipage}
+  \vspace{1em}\\
+\noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
+
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_2.png}
+    \label{fig:test_mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = xy\ (z = 0)$ \\[5pt]
+        $u|_{s_2} = xy + y + x\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = y + yz + z\ (x = 1)$ \\[5pt]
+        $u|_{s_5} = xz\ (y = 0)$ \\[5pt]
+        $u|_{s_6} = x + z + xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
+        24 & 1 & 1 & 0.00E+00 \\[5pt]
+        25 & 2 & 2 & 0.00E+00 \\[5pt]
+        26 & 3 & 3 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+    \label{tab:test_solution}
+\end{minipage}
+
+\vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+24
+0 1 3 4 1
+1 2 4 5 1
+3 4 6 7 1
+4 5 7 8 1
+...
+\end{verbatim}
+\end{minipage}
+
+
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_2.png}
+    \label{fig:test_mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = xy\ (z = 0)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_2} = x + y\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = y + yz + z\ (x = 1)$ \\[5pt]
+        $u|_{s_5} = xz\ (y = 0)$ \\[5pt]
+        $u|_{s_6} = x + z + xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
+        24 & 1 & 1 & 0.00E+00 \\[5pt]
+        25 & 2 & 2 & 0.00E+00 \\[5pt]
+        26 & 3 & 3 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+\end{minipage}
+\vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+20
+0 1 3 4 1
+1 2 4 5 1
+3 4 6 7 1
+4 5 7 8 1
+0 3 9 12 3
+3 6 12 15 3
+...
+\end{verbatim}
+  \label{tab:first_boundary}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.6\textwidth}
+  boundary\_conditions\_2.txt:
+\begin{verbatim}
+4
+18 19 21 22 2
+19 20 22 23 2
+21 22 24 25 2
+22 23 25 26 2
+\end{verbatim}
+\end{minipage}
+
+
+  \vspace{3em}
+
+\noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
+
+\noindent
+\begin{minipage}[t]{0.35\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_3.png}
+    \label{fig:test_mesh_3}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $-\lambda\ xy + \alpha u|_{s_1} = \beta\ (z = 0)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_2} = xy\ (z = 2)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_3} = -yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = 2yz\ (x = 2)$ \\[5pt]
+        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
+        $u|_{S_6} = 2xz\ (y = 2)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary_3}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{2.96em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        3 & 2.38e-16 & 0 & 2.38e-16 \\[5pt]
+        4 & 5.57e-17 & 0 & 5.57e-17 \\[5pt]
+        5 & 0 & 0 & 0.00E+00 \\[5pt]
+        6 & 0 & 0 & 0.00E+00 \\[5pt]
+        7 & 0 & 0 & 0.00E+00 \\[5pt]
+        8 & 0 & 0 & 0.00E+00 \\[5pt]
+        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
+        24 & -5.56e-16 & 0 & 5.56e-16 \\[5pt]
+        25 & 2 & 2 & 0.00E+00 \\[5pt]
+        26 & 4 & 4 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+\end{minipage}
+\vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+12
+2 5 11 14 4
+5 8 14 17 4
+11 14 20 23 4
+14 17 23 26 4
+0 1 9 10 5
+1 2 10 11 5
+...
+\end{verbatim}
+  \label{tab:first_boundary_3}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_2.txt:
+\begin{verbatim}
+8
+18 19 21 22 2
+19 20 22 23 2
+21 22 24 25 2
+22 23 25 26 2
+0 3 9 12 3
+3 6 12 15 3
+9 12 18 21 3
+12 15 21 24 3
+\end{verbatim}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_3.txt:
+\begin{verbatim}
+4
+0 1 3 4 1
+1 2 4 5 1
+3 4 6 7 1
+4 5 7 8 1
+\end{verbatim}
+\end{minipage}
+
+
+  \vspace{2em}
+
+\noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
+\vspace{1em}\\
+\noindent
+Тест для 
+\(\lambda = 0.0, \
+\gamma = 5.0:
+\)\\
+\noindent
+\begin{minipage}[t]{0.35\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_3.png}
+    \label{fig:test_mesh_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $-\lambda \ xy + \alpha u|_{s_1} = \beta\ (z = 0)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_2} = xy\ (z = 2)$ \\[5pt]
+        $\left. \frac{\partial u}{\partial n} \right|_{S_3} = -yz\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = 2yz\ (x = 2)$ \\[5pt]
+        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
+        $u|_{S_6} = 2xz\ (y = 2)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 & 0 & 0 & 0.00E+00 \\ [5pt]
+        1 & 0 & 0 & 0.00E+00 \\[5pt]
+        2 & 0 & 0 & 0.00E+00 \\[5pt]
+        3 & -7.64e-18 & 0 & 7.64e-18 \\[5pt]
+        4 & 5.57e-17 & 0 & 5.57e-17 \\[5pt]
+        5 & 0 & 0 & 0.00E+00 \\[5pt]
+        6 & 0 & 0 & 0.00E+00 \\[5pt]
+        7 & -5.56e-16 & 0 & 5.56e-16 \\[5pt]
+        8 & 0 & 0 & 0.00E+00 \\[5pt]
+        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
+        24 & 2 & 2 & 0.00E+00 \\[5pt]
+        25 & 4 & 4 & 0.00E+00 \\[5pt]
+        26 & 8 & 8 & 0.00E+00 \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+\end{minipage}
+\vspace{2em}
+
+\noindent
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_1.txt:
+\begin{verbatim}
+12
+2 5 11 14 4
+5 8 14 17 4
+11 14 20 23 4
+14 17 23 26 4
+0 1 9 10 5
+1 2 10 11 5
+...
+\end{verbatim}
+  \label{tab:first_boundary_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  boundary\_conditions\_2.txt:
+\begin{verbatim}
+8
+0 3 9 12 3
+3 6 12 15 3
+9 12 18 21 3
+12 15 21 24 3
+6 7 15 16 6
+7 8 16 17 6
+15 16 24 25 6
+16 17 25 26 6
+\end{verbatim}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  boundary\_conditions\_3.txt:
+\begin{verbatim}
+4
+18 19 21 22 2
+19 20 22 23 2
+21 22 24 25 2
+22 23 25 26 2
+\end{verbatim}
+\end{minipage}
+
+\subsection{Тест на четырехугольное основание}
+$u = xyz$\\
+\noindent
+\begin{minipage}[t]{0.35\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_4.png}
+    \label{fig:test_mesh_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = 0\ (z = 0)$ \\[5pt]
+        $u|_{s_2} = yz\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = y^2z\ (y = x)$ \\[5pt]
+        $u|_{s_4} = yz(y+0.5)\ (y = x - 0.5)$ \\[5pt]
+        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
+        $u|_{S_6} = xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary_4}
+\end{minipage}
+\\
+\noindent
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/full_kriv_plot.png}
+    \label{fig:test_mesh_4}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.39\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+        0 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        1 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        2 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        3 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        4 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        5 &     0.000 &          0.000 &       0.00e+00\\[5pt]
+        \vdots & \vdots & \vdots & \vdots \\[5pt]
+        23 &     0.500 &          0.500 &       0.00e+00\\[5pt]
+        24 &     1.000 &          1.000 &       0.00e+00\\[5pt]
+        25 &     1.250 &          1.250 &       0.00e+00\\[5pt]
+        26 &     1.500 &          1.500 &       0.00e+00\\[5pt]
+        
+
+        \bottomrule
+    \end{tabular}    
+    \vspace{0.5em}
+\end{minipage}    
+\vspace{2em}
+
+
+
+
+\pagebreak
+
+
+\subsection{Тесты на порядок аппроксимации}
+Функция: $-div\ grad \ u + u = f$\\
+Для трилинейного базиса порядок аппроксимации равен 1.\\
+\noindent
+\begin{minipage}[t]{0.35\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/plot_2.png}
+    \label{fig:test_mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.45\textwidth}
+  \vspace{3em}
+    \begin{tabular}{l}
+        \toprule
+        Граничные условия \\[5pt]
+        \midrule
+        $u|_{s_1} = 0\ (z = 0)$ \\[5pt]
+        $u|_{s_2} = xy\ (z = 1)$ \\[5pt]
+        $u|_{s_3} = 0\ (x = 0)$ \\[5pt]
+        $u|_{s_4} = yz\ (x = 1)$ \\[5pt]
+        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
+        $u|_{s_6} = xz\ (y = 1)$ \\[5pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_boundary}
+\end{minipage}
+
+\begin{minipage}[t]{0.45\textwidth}
+  $u = xyz$ 
+  \vspace{3pt}
+
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+   0 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   1 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   2 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   3 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   4 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   5 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   6 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   7 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   8 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   9 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  10 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  11 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  12 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  13 &     0.125 &          0.125 &       0.00e+00\\[4pt]
+  14 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  15 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  16 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  17 &     0.500 &          0.500 &       0.00e+00\\[4pt]
+  18 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  19 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  20 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  21 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  22 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  23 &     0.500 &          0.500 &       0.00e+00\\[4pt]
+  24 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  25 &     0.500 &          0.500 &       0.00e+00\\[4pt]
+  26 &     1.000 &          1.000 &       0.00e+00\\[4pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_solution}
+\end{minipage}
+\hfill
+\noindent
+\begin{minipage}[t]{0.45\textwidth}
+    $u = x^2y^2z^2$ 
+      \vspace{3pt}
+
+    \begin{tabular}{c|ccc}
+        \toprule
+        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        \midrule
+   0 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   1 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   2 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   3 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   4 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   5 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   6 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   7 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   8 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+   9 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  10 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  11 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  12 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  13 &     0.029 &          0.016 &       1.31e-02\\[4pt]
+  14 &     0.062 &          0.062 &       0.00e+00\\[4pt]
+  15 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  16 &     0.062 &          0.062 &       0.00e+00\\[4pt]
+  17 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  18 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  19 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  20 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  21 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  22 &     0.062 &          0.062 &       0.00e+00\\[4pt]
+  23 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  24 &     0.000 &          0.000 &       0.00e+00\\[4pt]
+  25 &     0.250 &          0.250 &       0.00e+00\\[4pt]
+  26 &     1.000 &          1.000 &       0.00e+00\\[4pt]
+        \bottomrule
+    \end{tabular}
+    \label{tab:test_solution_2}
+\end{minipage}\\
+
+
+\section{Исследование порядка сходимости}
+
+
+\subsection{Общий случай для последовательности сеток}
+
+Для двух последовательных сеток с шагами $h_1$ и $h_2$ ($h_1 > h_2$) и соответствующими ошибками $E_1$ и $E_2$ порядок сходимости определяется как:
+\[
+p = \frac{\log(E_1 / E_2)}{\log(h_1 / h_2)}
+\]
+
+Для последовательности из $N$ сеток с шагами $h_k$ и ошибками $E_k$ ($k = 1, 2, \ldots, N$):
+\[
+p_k = \frac{\log(E_k / E_{k+1})}{\log(h_k / h_{k+1})}, \quad k = 1, 2, \ldots, N-1
+\]
+Средний порядок сходимости:
+\[
+p_{\text{avg}} = \frac{1}{N-1} \sum_{k=1}^{N-1} p_k
+\]
+
+\subsection{L²-норма ошибки}
+Для функции ошибки $e(\mathbf{x}) = u(\mathbf{x}) - u_h(\mathbf{x})$:
+\[
+\|e\|_{L^2(\Omega)} = \left( \int_\Omega |e(\mathbf{x})|^2  d\mathbf{x} \right)^{1/2}
+\]
+Дискретный аналог для МКЭ с использованием квадратурных формул:
+\[
+\|e\|_{L^2(\Omega)} \approx \left( \sum_{K \in \mathcal{T}_h} \sum_{q=1}^{n_q} w_q |e(\mathbf{x}_q)|^2 |\det J_K(\mathbf{x}_q)| \right)^{1/2}
+\]
+где:
+\begin{itemize}
+    \item $K$ — конечный элемент
+    \item $n_q$ — количество точек квадратуры
+    \item $w_q$ — вес точки квадратуры
+    \item $\mathbf{x}_q$ — физические координаты точки квадратуры
+    \item $J_K$ — матрица Якоби для отображения из эталонного элемента
+\end{itemize}
+
+\subsection{Решение задачи}
+Функция: $u = \sin(\pi x) + \sin(\pi y) + \sin(\pi z), \ x, y, z \in [0.01, 1.01]$\\
+Уравнение принимает вид: $-\Delta u - \pi ^ 2 u = 0$
+
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|c|c|}
+\hline
+ Сетка & Дисперсия погрешности  \\ \hline
+ $2\times2\times2$ & 5.0071203523856E-01 \\ \hline
+ $4\times4\times4$ & 1.3986261092973E-01 \\ \hline
+ $8\times8\times8$ & 3.6050243316881E-02 \\ \hline
+ $16\times16\times16$ & 9.0827936809529E-03 \\ \hline
+\end{tabular}
+\label{tab:error_table}
+\end{table}
+
+
+\noindent
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/shod1_plot.png}
+    \label{fig:mesh_1}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/shod2_plot.png}
+    \label{fig:mesh_2}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.3\textwidth}
+  \vspace{0em}
+    \includegraphics[width=1\linewidth]{pictures/shod3_plot.png}
+    \label{fig:mesh_3}
+\end{minipage}
+
+\begin{figure}[h]
+\centering
+\begin{minipage}{0.6\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{pictures/shod4_plot.png}
+    \label{fig:convergence}
+\end{minipage}
+\end{figure}
+
+\noindent
+Так как сетка каждый раз делится пополам, $h_{k+1} = h_k/2$, следовательно:
+\[
+\log_2\left(\frac{h_k}{h_{k+1}}\right) = 1
+\]
+Порядок сходимости вычисляется по формуле:
+\[
+p_k = \log_2(E_k / E_{k+1})
+\]
+Поэтому:
+\[
+p_1 = \log(E_1 / E_2) \approx 1.8399
+\]
+\[
+p_2 = \log(E_2 / E_3) \approx 1.9559
+\]
+\[
+p_3 = \log(E_3 / E_4) \approx 1.9888
+\]
+
+Средний порядок сходимости:
+\[
+p_{\text{avg}} = \frac{1.8399 + 1.9559 + 1.9888}{3} = 1.9282
+\]
+Что хорошо согласуется с теоретическим порядком аппроксимации, равным 2. 
+Также видно, что порядок сходимости возрастает с измельчением сетки, что указывает на корректную реализацию метода конечных элементов.
+
+\pagebreak
+
+\section{Текст программы}
+
+\subsection{main.cpp}
+\begin{lstlisting}
+#include <iostream>
+#include <vector>
+#include <string>
+
+#include "system.cpp"
+
+using namespace std;
+
+int main()
+{
+    Grid gr;
+    gr.refill(0.01, 1.01, 17,
+              0.01, 1.01, 17,
+              0.01, 1.01, 17);
+
+    System s(gr);
+    s.generateAllConditions({{1, 2, 3, 4, 5, 6}, {}, {}});
+    s.accountingConditions(gr);
+    s.solve(1e-14, 10000);
+    // s.printSolutionWithError(gr);
+    s.outputSolutionInFile("tests/solution.txt");
+    cout << setprecision(15) << s.compute_l2_error(gr);
+    return 0;
+}
+\end{lstlisting}
+
+\end{document}

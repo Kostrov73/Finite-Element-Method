@@ -84,7 +84,7 @@ public:
                 cout << COLOR_GREEN << setw(15) << scientific << setprecision(2) << 0.0 << COLOR_RESET << endl;
             else
             {
-                cout << COLOR_RED << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
+                cout << COLOR_RED << setw(15) << setprecision(15) << error << COLOR_RESET << endl;
             }
             solutions.push_back(u);
         }

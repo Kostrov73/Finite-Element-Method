@@ -149,7 +149,7 @@ def visualize_with_time_slider(coords_file, solution_file, elements_file=None,
         print(f"  Обрезано до {min_size} точек/значений")
         n_points = min_size
     
-    # ВЫЧИСЛЯЕМ ГЛОБАЛЬНЫЕ МИНИМУМ И МАКСИМУМ ПО ВСЕМ ВРЕМЕННЫМ ШАГАМ
+    # Глобальные минимум и максимум для фиксированной цветовой шкалы
     global_min = np.min(time_solutions)
     global_max = np.max(time_solutions)
     print(f"Глобальный минимум по всем шагам: {global_min:.4e}")
@@ -159,68 +159,57 @@ def visualize_with_time_slider(coords_file, solution_file, elements_file=None,
     if elements_file:
         elements = read_elements_file(elements_file)
     
-    # Создаем фигуру с новым расположением элементов
+    # Создаем фигуру с расположением элементов
     fig = plt.figure(figsize=(16, 10))
     
     # Основной график - левая часть
     ax = fig.add_axes([0.005, 0.1, 0.6, 0.85], projection='3d')
     
-    # Цветовая шкала - правая часть
+    # Цветовая шкала
     cbar_ax = fig.add_axes([0.6, 0.1, 0.02, 0.85])
     
-    # Область для элементов управления - справа от цветовой шкалы
+    # Область для элементов управления - справа
     controls_ax = fig.add_axes([0.73, 0.1, 0.2, 0.85])
-    controls_ax.axis('off')  # Скрываем оси
+    controls_ax.axis('off')
     
     # Начальный временной шаг
     current_step = 0
     current_values = time_solutions[current_step]
     
-    def plot_mesh(ax, coords, values, elements=None, step=0):
-        ax.clear()
-        
-        if elements:
-            edges = get_hexahedron_edges()
-            edges_drawn = 0
-            for element in elements:
-                if max(element) < len(coords):
-                    for edge in edges:
-                        if edge[0] < len(element) and edge[1] < len(element):
-                            i, j = element[edge[0]], element[edge[1]]
-                            if i < len(coords) and j < len(coords):
-                                ax.plot([coords[i, 0], coords[j, 0]], 
-                                       [coords[i, 1], coords[j, 1]], 
-                                       [coords[i, 2], coords[j, 2]], 
-                                       'gray', linewidth=0.5, alpha=0.2)
-                                edges_drawn += 1
-        
-        # ИСПОЛЬЗУЕМ ФИКСИРОВАННЫЕ vmin И vmax ДЛЯ ЕДИНООБРАЗНОЙ ЦВЕТОВОЙ ШКАЛЫ
-        scatter = ax.scatter(coords[:, 0], coords[:, 1], coords[:, 2], 
-                           c=values, cmap='viridis', s=30, alpha=0.8, 
-                           edgecolors='black', linewidth=0.3,
-                           vmin=global_min, vmax=global_max)  # ФИКСИРУЕМ ГРАНИЦЫ
-        
-        ax.set_xlabel('X')
-        ax.set_ylabel('Y')
-        ax.set_zlabel('Z')
-        ax.set_title(f'Временной шаг: {step}/{n_time_steps-1}', fontsize=14, pad=20)
-        ax.grid(False)
-        ax.set_box_aspect([1, 1, 1])
-        
-        return scatter
+    # ---- ОДНОКРАТНАЯ ОТРИСОВКА СЕТКИ (РЕБЕР) ----
+    if elements:
+        edges = get_hexahedron_edges()
+        for element in elements:
+            if max(element) < len(coords):
+                for edge in edges:
+                    if edge[0] < len(element) and edge[1] < len(element):
+                        i, j = element[edge[0]], element[edge[1]]
+                        if i < len(coords) and j < len(coords):
+                            ax.plot([coords[i, 0], coords[j, 0]], 
+                                   [coords[i, 1], coords[j, 1]], 
+                                   [coords[i, 2], coords[j, 2]], 
+                                   'gray', linewidth=0.5, alpha=0.2)
     
-    # Первоначальная отрисовка
-    scatter = plot_mesh(ax, coords, current_values, elements, current_step)
+    # ---- ОДНОКРАТНАЯ ОТРИСОВКА ТОЧЕК (SCATTER) ----
+    scatter = ax.scatter(coords[:, 0], coords[:, 1], coords[:, 2], 
+                       c=current_values, cmap='viridis', s=30, alpha=0.8, 
+                       edgecolors='black', linewidth=0.3,
+                       vmin=global_min, vmax=global_max)
     
-    # Цветовая шкала с фиксированными пределами
+    # Настройка осей
+    ax.set_xlabel('X')
+    ax.set_ylabel('Y')
+    ax.set_zlabel('Z')
+    ax.set_title(f'Временной шаг: {current_step}/{n_time_steps-1}', fontsize=14, pad=20)
+    ax.grid(False)
+    ax.set_box_aspect([1, 1, 1])
+    
+    # Цветовая шкала
     cbar = plt.colorbar(scatter, cax=cbar_ax)
     cbar.set_label('Значение функции', fontsize=12)
     
-    # Создаем элементы управления в правой части
-    
-    # Ползунок для выбора временного шага
-    slider_height = 0.05
-    slider_ax = fig.add_axes([0.73, 0.8, 0.25, slider_height])
+    # ---- ЭЛЕМЕНТЫ УПРАВЛЕНИЯ ----
+    slider_ax = fig.add_axes([0.73, 0.8, 0.25, 0.05])
     time_slider = Slider(
         ax=slider_ax,
         label=' ',
@@ -231,86 +220,52 @@ def visualize_with_time_slider(coords_file, solution_file, elements_file=None,
         orientation='horizontal'
     )
     
-    # Кнопки управления
     button_width = 0.12
     button_height = 0.06
     button_spacing = 0.01
-    
-    # Располагаем кнопки вертикально под ползунком
     button_y_start = 0.65
     
-    # Кнопка "Назад"
     button_ax_prev = fig.add_axes([0.73, button_y_start, button_width, button_height])
     button_prev = Button(button_ax_prev, '◄ Назад')
     
-    # Кнопка "Вперед"
     button_ax_next = fig.add_axes([0.86, button_y_start, button_width, button_height])
     button_next = Button(button_ax_next, 'Вперед ►')
     
-    # Кнопка "Сохранить слой"
     button_ax_save = fig.add_axes([0.73, button_y_start - button_height - button_spacing, 
                                    button_width * 2 + 0.01, button_height])
     button_save = Button(button_ax_save, 'Сохранить текущий слой')
     
-    # Статистика шага
-    stats_ax = fig.add_axes([0.73, 0.3, 0.25, 0.2])
-    stats_ax.axis('off')
-    
-    # Отображение информации о текущем шаге
+    # Информационная панель (без статистики)
     info_ax = fig.add_axes([0.73, 0.1, 0.25, 0.15])
     info_ax.axis('off')
     
-    # Отображение глобальных границ цветовой шкалы
-    bounds_ax = fig.add_axes([0.73, 0.55, 0.25, 0.1])
-    bounds_ax.axis('off')
-    
-    def update_stats(step):
-        """Обновляет статистику текущего шага"""
-        values = time_solutions[step]
-        
-        stats_text = f"""
-        Статистика шага {step}:
-        • Минимум: {values.min():.4e}
-        • Максимум: {values.max():.4e}
-        • Среднее: {values.mean():.4e}
-        • Стандартное отклонение: {values.std():.4e}
-        """
-        
-        stats_ax.clear()
-        stats_ax.axis('off')
-        stats_ax.text(0, 1, stats_text, fontsize=10, va='top', ha='left',
-                     transform=stats_ax.transAxes, bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
-    
     def update_info():
-        """Обновляет общую информацию"""
         info_text = f"""
         Всего шагов: {n_time_steps}
         Точек: {n_points}
         Элементов: {len(elements) if elements else 0}
-        Выходная директория: {output_dir}
+        Цвет: min={global_min:.2e}, max={global_max:.2e}
         """
-        
         info_ax.clear()
         info_ax.axis('off')
         info_ax.text(0, 1, info_text, fontsize=10, va='top', ha='left',
                     transform=info_ax.transAxes, bbox=dict(boxstyle='round', facecolor='lightblue', alpha=0.5))
     
+    update_info()
+    
+    # ---- ФУНКЦИЯ БЫСТРОГО ОБНОВЛЕНИЯ ----
     def update_time_step(val):
-        nonlocal scatter
         step = int(time_slider.val)
-        
-        current_values = time_solutions[step]
-        scatter = plot_mesh(ax, coords, current_values, elements, step)
-        # Не нужно обновлять цветовую шкалу, так как она фиксирована
-        # cbar.update_normal(scatter)
-        
-        update_stats(step)
-        
-        if save_layers and hasattr(update_time_step, 'last_saved') and update_time_step.last_saved != step:
-            save_current_layer(step, coords, current_values, elements, output_dir, global_min, global_max)
-            update_time_step.last_saved = step
-        
+        # Обновляем только цвета точек
+        scatter.set_array(time_solutions[step])
+        # Обновляем заголовок
+        ax.set_title(f'Временной шаг: {step}/{n_time_steps-1}', fontsize=14, pad=20)
         fig.canvas.draw_idle()
+        
+        # Сохранение слоя, если включено автосохранение
+        if save_layers and hasattr(update_time_step, 'last_saved') and update_time_step.last_saved != step:
+            save_current_layer(step, coords, time_solutions[step], elements, output_dir, global_min, global_max)
+            update_time_step.last_saved = step
     
     update_time_step.last_saved = -1
     
@@ -326,10 +281,8 @@ def visualize_with_time_slider(coords_file, solution_file, elements_file=None,
     
     def save_current(event=None):
         step = int(time_slider.val)
-        current_values = time_solutions[step]
-        save_current_layer(step, coords, current_values, elements, output_dir, global_min, global_max)
-        
-        # Обновляем информацию
+        save_current_layer(step, coords, time_solutions[step], elements, output_dir, global_min, global_max)
+        # Временное сообщение
         save_info_ax = fig.add_axes([0.73, 0.05, 0.25, 0.04])
         save_info_ax.axis('off')
         save_info_ax.text(0.5, 0.5, f'Сохранен шаг {step}', fontsize=10, 
@@ -340,9 +293,7 @@ def visualize_with_time_slider(coords_file, solution_file, elements_file=None,
         fig.canvas.draw()
     
     def save_current_layer(step, coords, values, elements, output_dir, vmin, vmax):
-        """Сохраняет текущий временной слой в файл с фиксированной цветовой шкалой"""
         os.makedirs(output_dir, exist_ok=True)
-        
         fig_save = plt.figure(figsize=(12, 9))
         ax_save = fig_save.add_subplot(111, projection='3d')
         
@@ -359,161 +310,117 @@ def visualize_with_time_slider(coords_file, solution_file, elements_file=None,
                                            [coords[i, 2], coords[j, 2]], 
                                            'gray', linewidth=0.5, alpha=0.2)
         
-        # ИСПОЛЬЗУЕМ ФИКСИРОВАННЫЕ ГРАНИЦЫ ПРИ СОХРАНЕНИИ
         scatter_save = ax_save.scatter(coords[:, 0], coords[:, 1], coords[:, 2], 
                                      c=values, cmap='viridis', s=50, alpha=0.9, 
                                      edgecolors='black', linewidth=0.5,
-                                     vmin=vmin, vmax=vmax)  # ФИКСИРУЕМ ГРАНИЦЫ
+                                     vmin=vmin, vmax=vmax)
         
         ax_save.set_xlabel('X', fontsize=12)
         ax_save.set_ylabel('Y', fontsize=12)
         ax_save.set_zlabel('Z', fontsize=12)
-        ax_save.set_title(f'Временной шаг {step} (цвет фиксирован)', fontsize=14)
+        ax_save.set_title(f'Временной шаг {step}', fontsize=14)
         ax_save.grid(False)
         ax_save.set_box_aspect([1, 1, 1])
-        
-        # Цветовая шкала с фиксированными пределами
-        cbar_save = plt.colorbar(scatter_save, ax=ax_save, shrink=0.6, aspect=20, label='Значение функции')
-        
-        # Добавляем информацию о фиксированных границах
-        fig_save.text(0.02, 0.02, f'Цвет фиксирован: min={vmin:.3e}, max={vmax:.3e}', 
-                     fontsize=9, transform=fig_save.transFigure)
+        plt.colorbar(scatter_save, ax=ax_save, shrink=0.6, aspect=20, label='Значение функции')
+        fig_save.text(0.02, 0.02, f'Цвет фиксирован: min={vmin:.3e}, max={vmax:.3e}', fontsize=9, transform=fig_save.transFigure)
         
         filename = os.path.join(output_dir, f'time_step_{step:04d}.png')
         plt.savefig(filename, dpi=300, bbox_inches='tight')
         plt.close(fig_save)
-        print(f"Сохранен временной слой {step} в {filename} (цвет фиксирован)")
+        print(f"Сохранен шаг {step} в {filename}")
     
     time_slider.on_changed(update_time_step)
     button_prev.on_clicked(prev_step)
     button_next.on_clicked(next_step)
     button_save.on_clicked(save_current)
     
-    # Инициализация статистики и информации
-    update_stats(current_step)
-    update_info()
-    
-    # Сохраняем все слои при запуске, если включен флаг save_layers
+    # Сохранение всех слоёв при запуске, если нужно
     if save_layers:
-        print(f"Начинаем сохранение всех {n_time_steps} временных слоев в директорию '{output_dir}'...")
+        print(f"Сохранение всех {n_time_steps} слоёв в '{output_dir}'...")
         for step in range(n_time_steps):
-            values = time_solutions[step]
-            save_current_layer(step, coords, values, elements, output_dir, global_min, global_max)
-        print(f"Все временные слои сохранены в '{output_dir}'")
-        
-        # Показываем сообщение о завершении сохранения
+            save_current_layer(step, coords, time_solutions[step], elements, output_dir, global_min, global_max)
+        print("Готово.")
         save_all_ax = fig.add_axes([0.73, 0.25, 0.25, 0.04])
         save_all_ax.axis('off')
-        save_all_ax.text(0.5, 0.5, f'Сохранено {n_time_steps} слоев', fontsize=10, 
-                        ha='center', va='center', color='green')
+        save_all_ax.text(0.5, 0.5, f'Сохранено {n_time_steps} слоев', fontsize=10, ha='center', va='center', color='green')
     
     plt.show()
 
 def analyze_solution_file(coords_file, solution_file, elements_file=None):
     """
-    Анализ файла решения
+    Анализ файла решения (быстрый, без 3D визуализации)
     """
     coords = load_coords(coords_file)
     time_solutions = load_time_solution_file(solution_file)
-    
     if time_solutions is None:
         return
     
     n_points = len(coords)
     n_time_steps = time_solutions.shape[0]
-    
     min_size = min(n_points, time_solutions.shape[1])
     if min_size < n_points:
         coords = coords[:min_size]
     if min_size < time_solutions.shape[1]:
         time_solutions = time_solutions[:, :min_size]
     
-    # Вычисляем глобальные минимум и максимум
     global_min = np.min(time_solutions)
     global_max = np.max(time_solutions)
     
-    elements = None
-    if elements_file:
-        elements = read_elements_file(elements_file)
-    
     print("=== АНАЛИЗ ФАЙЛА РЕШЕНИЙ ===")
-    print(f"Количество временных шагов: {n_time_steps}")
-    print(f"Количество узлов: {min_size}")
-    print(f"Формат данных: {time_solutions.shape}")
-    print(f"Глобальный минимум по всем шагам: {global_min:.6e}")
-    print(f"Глобальный максимум по всем шагам: {global_max:.6e}")
-    print(f"Глобальный диапазон: {global_max - global_min:.6e}")
-    
-    print("\nСтатистика по временным шагам:")
-    print("Шаг |   Минимум   |   Максимум   |   Среднее   | Станд. отклонение")
+    print(f"Временных шагов: {n_time_steps}, узлов: {min_size}")
+    print(f"Глобальный min: {global_min:.6e}, max: {global_max:.6e}, диапазон: {global_max - global_min:.6e}")
+    print("\nСтатистика по избранным шагам:")
+    print("Шаг |   Минимум   |   Максимум   |   Среднее   | Ст. откл.")
     print("-" * 70)
-    
-    steps_to_show = [0, n_time_steps//4, n_time_steps//2, 3*n_time_steps//4, n_time_steps-1]
-    for step in steps_to_show:
+    for step in [0, n_time_steps//4, n_time_steps//2, 3*n_time_steps//4, n_time_steps-1]:
         if step < n_time_steps:
-            values = time_solutions[step]
-            print(f"{step:4d} | {values.min():12.6e} | {values.max():12.6e} | {values.mean():12.6e} | {values.std():12.6e}")
+            v = time_solutions[step]
+            print(f"{step:4d} | {v.min():12.6e} | {v.max():12.6e} | {v.mean():12.6e} | {v.std():12.6e}")
     
-    # Создаем график статистики
+    # Графики статистики
     fig, axes = plt.subplots(2, 2, figsize=(12, 10))
-    
-    steps_to_plot = min(5, n_time_steps)
-    step_indices = np.linspace(0, n_time_steps-1, steps_to_plot, dtype=int)
-    
-    for i, step in enumerate(step_indices):
-        values = time_solutions[step]
-        axes[0, 0].plot(values[:100], label=f'Шаг {step}', alpha=0.7)
+    steps = np.linspace(0, n_time_steps-1, min(5, n_time_steps), dtype=int)
+    for step in steps:
+        axes[0, 0].plot(time_solutions[step][:100], label=f'Шаг {step}', alpha=0.7)
     axes[0, 0].set_xlabel('Индекс узла (первые 100)')
     axes[0, 0].set_ylabel('Значение')
-    axes[0, 0].set_title('Значения на выбранных временных шагах')
     axes[0, 0].legend()
     axes[0, 0].grid(True, alpha=0.3)
     
-    mean_values = [time_solutions[i].mean() for i in range(n_time_steps)]
-    axes[0, 1].plot(mean_values, 'b-', linewidth=2)
+    mean_vals = [time_solutions[i].mean() for i in range(n_time_steps)]
+    axes[0, 1].plot(mean_vals, 'b-', linewidth=2)
     axes[0, 1].set_xlabel('Временной шаг')
-    axes[0, 1].set_ylabel('Среднее значение')
-    axes[0, 1].set_title('Эволюция среднего значения')
+    axes[0, 1].set_ylabel('Среднее')
     axes[0, 1].grid(True, alpha=0.3)
     
-    max_values = [time_solutions[i].max() for i in range(n_time_steps)]
-    min_values = [time_solutions[i].min() for i in range(n_time_steps)]
-    axes[1, 0].plot(max_values, 'r-', linewidth=2, label='Максимум')
-    axes[1, 0].plot(min_values, 'b-', linewidth=2, label='Минимум')
-    axes[1, 0].plot([global_max] * len(max_values), 'r--', linewidth=1, alpha=0.5, label=f'Глоб. макс: {global_max:.2e}')
-    axes[1, 0].plot([global_min] * len(min_values), 'b--', linewidth=1, alpha=0.5, label=f'Глоб. мин: {global_min:.2e}')
+    max_vals = [time_solutions[i].max() for i in range(n_time_steps)]
+    min_vals = [time_solutions[i].min() for i in range(n_time_steps)]
+    axes[1, 0].plot(max_vals, 'r-', label='Максимум')
+    axes[1, 0].plot(min_vals, 'b-', label='Минимум')
+    axes[1, 0].axhline(global_max, linestyle='--', color='r', alpha=0.5, label=f'Глоб. макс {global_max:.2e}')
+    axes[1, 0].axhline(global_min, linestyle='--', color='b', alpha=0.5, label=f'Глоб. мин {global_min:.2e}')
     axes[1, 0].set_xlabel('Временной шаг')
     axes[1, 0].set_ylabel('Значение')
-    axes[1, 0].set_title('Эволюция минимальных и максимальных значений')
     axes[1, 0].legend()
     axes[1, 0].grid(True, alpha=0.3)
     
     if n_points > 0:
-        ax_3d = fig.add_subplot(2, 2, 4, projection='3d')
-        last_values = time_solutions[-1]
-        
-        sample_size = min(500, n_points)
-        indices = np.linspace(0, n_points-1, sample_size, dtype=int)
-        
-        # Используем фиксированные границы для 3D визуализации
-        scatter = ax_3d.scatter(coords[indices, 0], coords[indices, 1], coords[indices, 2], 
-                               c=last_values[indices], cmap='viridis', s=20, alpha=0.8,
-                               vmin=global_min, vmax=global_max)
-        ax_3d.set_xlabel('X')
-        ax_3d.set_ylabel('Y')
-        ax_3d.set_zlabel('Z')
-        ax_3d.set_title(f'Последний шаг ({n_time_steps-1})')
+        ax3d = fig.add_subplot(2, 2, 4, projection='3d')
+        last_vals = time_solutions[-1]
+        sample = np.linspace(0, n_points-1, min(500, n_points), dtype=int)
+        ax3d.scatter(coords[sample, 0], coords[sample, 1], coords[sample, 2],
+                    c=last_vals[sample], cmap='viridis', s=20, alpha=0.8,
+                    vmin=global_min, vmax=global_max)
+        ax3d.set_title(f'Последний шаг ({n_time_steps-1})')
+        ax3d.set_xlabel('X'); ax3d.set_ylabel('Y'); ax3d.set_zlabel('Z')
+        ax3d.set_box_aspect([1,1,1])
     
-    plt.suptitle(f'Анализ файла решений: {Path(solution_file).name}', fontsize=14)
+    plt.suptitle(f'Анализ: {Path(solution_file).name}')
     plt.tight_layout()
-    plt.savefig('solution_analysis.png', dpi=150, bbox_inches='tight')
-    print("\nГрафик анализа сохранен в solution_analysis.png")
+    plt.savefig('solution_analysis.png', dpi=150)
     plt.show()
 
 def main():
-    """
-    Основная функция для запуска из командной строки
-    """
     parser = argparse.ArgumentParser(description='3D визуализация решений МКЭ с временным ползунком')
     parser.add_argument('coords_file', help='Файл с координатами узлов')
     parser.add_argument('solution_file', help='Файл с решениями (каждая строка - временной шаг)')
@@ -530,20 +437,18 @@ def main():
     if not os.path.exists(args.coords_file):
         print(f"Ошибка: файл координат '{args.coords_file}' не найден")
         return
-    
     if not os.path.exists(args.solution_file):
         print(f"Ошибка: файл решений '{args.solution_file}' не найден")
         return
-    
     if args.elements and not os.path.exists(args.elements):
-        print(f"Внимание: файл элементов '{args.elements}' не найден, продолжение без элементов")
+        print(f"Внимание: файл элементов '{args.elements}' не найден, работа без элементов")
         args.elements = None
     
     if args.analyze:
         analyze_solution_file(args.coords_file, args.solution_file, args.elements)
     else:
         visualize_with_time_slider(args.coords_file, args.solution_file, 
-                                  args.elements, args.output_dir, args.save_layers)
+                                   args.elements, args.output_dir, args.save_layers)
 
 if __name__ == "__main__":
     main()

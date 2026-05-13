@@ -12,39 +12,49 @@ vector<double> System::solveLU(double tol)
 {
     Matrix M = toDenseMatrix(gm);
 
-    double* A = new double[n * n];
+    double *A = new double[n * n];
     for (int i = 0; i < n; ++i)
         for (int j = 0; j < n; ++j)
             A[i * n + j] = M[i][j];
 
     vector<int> piv(n);
-    for (int i = 0; i < n; ++i) piv[i] = i;
+    for (int i = 0; i < n; ++i)
+        piv[i] = i;
 
     const int NB = 256;
-    for (int k = 0; k < n; k += NB) {
+    for (int k = 0; k < n; k += NB)
+    {
         int k_end = min(k + NB, n);
-        for (int j = k; j < k_end; ++j) {
+        for (int j = k; j < k_end; ++j)
+        {
             double max_val = fabs(A[j * n + j]);
             int max_row = j;
-            for (int i = j + 1; i < n; ++i) {
+            for (int i = j + 1; i < n; ++i)
+            {
                 double v = fabs(A[i * n + j]);
-                if (v > max_val) { max_val = v; max_row = i; }
+                if (v > max_val)
+                {
+                    max_val = v;
+                    max_row = i;
+                }
             }
             if (max_val < tol)
                 throw runtime_error("Singular pivot at row " + to_string(j));
 
-            if (max_row != j) {
+            if (max_row != j)
+            {
                 for (int col = 0; col < n; ++col)
                     swap(A[j * n + col], A[max_row * n + col]);
                 swap(piv[j], piv[max_row]);
             }
             double diag = A[j * n + j];
-            #pragma omp parallel for
+#pragma omp parallel for
             for (int i = j + 1; i < n; ++i)
                 A[i * n + j] /= diag;
 
-            #pragma omp parallel for collapse(2)
-            for (int i = j + 1; i < n; ++i) {
+#pragma omp parallel for collapse(2)
+            for (int i = j + 1; i < n; ++i)
+            {
                 double factor = A[i * n + j];
                 for (int col = j + 1; col < n; ++col)
                     A[i * n + col] -= factor * A[j * n + col];
@@ -53,24 +63,69 @@ vector<double> System::solveLU(double tol)
     }
 
     vector<double> b_perm(n);
-    for (int i = 0; i < n; ++i) b_perm[i] = f[piv[i]];
+    for (int i = 0; i < n; ++i)
+        b_perm[i] = f[piv[i]];
 
     vector<double> y(n);
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < n; ++i)
+    {
         double sum = 0.0;
-        for (int j = 0; j < i; ++j) sum += A[i * n + j] * y[j];
+        for (int j = 0; j < i; ++j)
+            sum += A[i * n + j] * y[j];
         y[i] = b_perm[i] - sum;
     }
 
     vector<double> x(n);
-    for (int i = n - 1; i >= 0; --i) {
+    for (int i = n - 1; i >= 0; --i)
+    {
         double sum = 0.0;
-        for (int j = i + 1; j < n; ++j) sum += A[i * n + j] * x[j];
+        for (int j = i + 1; j < n; ++j)
+            sum += A[i * n + j] * x[j];
         x[i] = (y[i] - sum) / A[i * n + i];
     }
 
     delete[] A;
     return x;
+}
+
+vector<double> System::solveCGM(double eps, int max_iter)
+{
+    vector<double> r(n), p(n), Ap(n), res(n);
+    r = gm * res;
+    for (int i = 0; i < n; i++)
+        r[i] = f[i] - r[i];
+    p = r;
+    double r_old = dotProduct(r, r);
+    if (r_old == 0.0)
+        return res;
+
+    for (int iter = 0; iter < max_iter; iter++)
+    {
+        Ap = gm * p;
+        double denom = dotProduct(p, Ap);
+        if (fabs(denom) < 1e-30)
+        {
+            cout << "Warning: denominator too small in CG" << endl;
+            return res;
+        }
+        double alpha = r_old / denom;
+        for (int i = 0; i < n; i++)
+            res[i] += alpha * p[i];
+        for (int i = 0; i < n; i++)
+            r[i] -= alpha * Ap[i];
+        double r_new = dotProduct(r, r);
+        if (sqrt(r_new) < eps)
+        {
+            // cout << "CG converged in " << iter + 1 << " iterations" << endl;
+            return res;
+        }
+        double beta = r_new / r_old;
+        for (int i = 0; i < n; i++)
+            p[i] = r[i] + beta * p[i];
+        r_old = r_new;
+    }
+    cout << "CG did not converge after " << max_iter << " iterations" << endl;
+    return res;
 }
 
 // GMRES(m) с перезапусками
@@ -109,10 +164,10 @@ vector<double> System::solveGMRES(double eps, int max_iter, int m)
 
         // Массивы для подпространства Крылова
         vector<vector<double>> V(m + 1, vector<double>(n, 0.0)); // базисные векторы
-        vector<vector<double>> H(m + 1, vector<double>(m, 0.0));     // верхняя матрица Хессенберга
-        vector<double> g(m + 1, 0.0);                                // правая часть в проекции (g[0] = beta)
-        vector<double> y(m, 0.0);                                    // решение в подпространстве
-        vector<double> cs(m, 0.0), sn(m, 0.0);                       // вращения Гивенса
+        vector<vector<double>> H(m + 1, vector<double>(m, 0.0)); // верхняя матрица Хессенберга
+        vector<double> g(m + 1, 0.0);                            // правая часть в проекции (g[0] = beta)
+        vector<double> y(m, 0.0);                                // решение в подпространстве
+        vector<double> cs(m, 0.0), sn(m, 0.0);                   // вращения Гивенса
 
         // Нормируем начальный вектор невязки
         for (int i = 0; i < n; ++i)
@@ -224,9 +279,6 @@ vector<double> System::solveGMRES(double eps, int max_iter, int m)
     cerr << "GMRES did not converge within " << max_iter << " restarts\n";
     return x;
 }
-
-
-
 
 // ---------- GMRES(m) с правым предобуславливанием ----------
 vector<double> System::solveGMRES(double eps, int max_iter, int m, ILU0Preconditioner &M)

@@ -31,41 +31,47 @@ public:
         z_n = gr.z_n;
     }
 
-    void accountingBoundaryConditions(const Grid &gr, double current_time)
-    {
-        accountingSecondBoundaryConditions(gr, current_time);
-        accountingThirdBoundaryConditions(gr, current_time);
-        accountingFirstBoundaryConditions(gr, current_time);
-        // gm.print();
-        // printRightPart();
-    }
+    // void accountingBoundaryConditions(const Grid &gr, double t_curr, double dt)
+    // {
+    //     accountingSecondBoundaryConditions(gr, t_curr - dt / 2.0, dt);
+    //     accountingThirdBoundaryConditions(gr, t_curr - dt / 2.0, dt);
+    //     accountingFirstBoundaryConditions(gr, t_curr);
+    //     // gm.print();
+    //     // printRightPart();
+    // }
 
     vector<double> solveStep(const Grid &gr, double t_prev, double t_curr,
                              const vector<double> &u_prev,
                              double tol, int max_iter)
     {
+        fill(f.begin(), f.end(), 0.0);
+
         double dt = t_curr - t_prev;
 
-        GlobalMatrix M(gr), K(gr);
+        GlobalMatrix M(gr), G(gr), M_S3(gr);
         M.assembleGlobalMass(gr, t_curr);
-        K.assembleGlobalStiffness(gr, t_curr);
+        G.assembleGlobalStiffness(gr, t_curr);
 
-        gm = M + (dt / 2.0) * K;             // левая часть
-        GlobalMatrix B = M - (dt / 2.0) * K; // часть правой части
+        M_S3 = accountingThirdBoundaryConditions(gr, t_curr, t_prev);
+
+        gm = M + (dt / 2.0) * (G + M_S3);             // левая часть
+        GlobalMatrix B = M - (dt / 2.0) * (G + M_S3); // часть правой части
 
         vector<double> F_prev = assembleGlobalForce(gr, t_prev);
         vector<double> F_curr = assembleGlobalForce(gr, t_curr);
 
-        vector<double> Bu = B * u_prev;
+        vector<double> Bu_prev = B * u_prev;
         for (int i = 0; i < n; ++i)
-            f[i] = Bu[i] + (dt / 2.0) * (F_curr[i] + F_prev[i]);
+            f[i] += Bu_prev[i] + (dt / 2.0) * (F_curr[i] + F_prev[i]);
 
-        accountingBoundaryConditions(gr, t_curr);
+        accountingSecondBoundaryConditions(gr, t_curr - dt / 2.0, dt);
+        accountingFirstBoundaryConditions(gr, t_curr);
 
         // ILU0Preconditioner precon(gm); // строит ILU0-разложение
         // solution = solveGMRES(tol, max_iter, 10, precon);
 
-        solution = solveLU(tol);
+        solution = solveCGM(tol);
+        // solution = solveLU(tol);
 
         return solution;
     }
@@ -292,7 +298,7 @@ public:
         return return_force;
     }
 
-    void accountingThirdBoundaryConditions(const Grid &grid, double t)
+    GlobalMatrix accountingThirdBoundaryConditions(const Grid &grid, double t_curr, double t_prev)
     {
         ifstream in("tests/boundary_conditions_3.txt");
         if (!in.is_open())
@@ -300,7 +306,9 @@ public:
 
         int num_faces, area;
         vector<int> nodes(4);
+        vector<double> f_adding(n, 0.0);
         in >> num_faces;
+        GlobalMatrix gm_adding(grid);
 
         for (int face_idx = 0; face_idx < num_faces; face_idx++)
         {
@@ -357,20 +365,25 @@ public:
                     double y_value = y.value_with_coef({loc_xi1, loc_xi2});
                     double z_value = z.value_with_coef({loc_xi1, loc_xi2});
 
-                    double factor_m = alpha(area, {x_value, y_value, z_value}, t) * weight * abs(detJ);
-                    double factor_v = beta(area, {x_value, y_value, z_value}, t) * weight * abs(detJ);
+                    double alpha_val = (beta(area, {x_value, y_value, z_value}, t_prev) + beta(area, {x_value, y_value, z_value}, t_curr)) / 2.0;
+                    double beta_val = (u_beta(area, {x_value, y_value, z_value}, t_prev) + u_beta(area, {x_value, y_value, z_value}, t_curr)) / 2.0;
+                    double factor_m = alpha_val * weight * abs(detJ);
+                    double factor_v = beta_val * weight * abs(detJ) * (t_curr - t_prev);
 
                     for (int ii = 0; ii < 4; ii++)
                     {
-                        f[nodes[ii]] += psi_values[ii] * factor_v;
+                        f_adding[nodes[ii]] += psi_values[ii] * factor_v;
                         for (int jj = 0; jj < 4; jj++)
-                            gm.add_to(nodes[ii], nodes[jj], psi_values[ii] * psi_values[jj] * factor_m);
+                            gm_adding.add_to(nodes[ii], nodes[jj], psi_values[ii] * psi_values[jj] * factor_m);
                     }
                 }
+            for (int i = 0; i < n; i++)
+                f[i] += f_adding[i];
         }
+        return gm_adding;
     }
 
-    void accountingSecondBoundaryConditions(const Grid &grid, double t)
+    void accountingSecondBoundaryConditions(const Grid &grid, double t, double dt)
     {
         ifstream in("tests/boundary_conditions_2.txt");
         if (!in.is_open())
@@ -437,7 +450,7 @@ public:
                     double y_value = y.value_with_coef({loc_xi1, loc_xi2});
                     double z_value = z.value_with_coef({loc_xi1, loc_xi2});
 
-                    double factor = teta(area, {x_value, y_value, z_value}, t) * weight * abs(detJ);
+                    double factor = teta(area, {x_value, y_value, z_value}, t) * weight * abs(detJ) * (dt);
                     for (int ii = 0; ii < 4; ii++)
                         f[nodes[ii]] += psi_values[ii] * factor;
                 }
@@ -727,6 +740,7 @@ public:
 
     // Решатели
     vector<double> solveLU(double tol);
+    vector<double> solveCGM(double tol, int max_iter = 10000);
     vector<double> solveGMRES(double eps, int max_iter, int m);
     vector<double> solveGMRES(double eps, int max_iter, int m, ILU0Preconditioner &M);
 };

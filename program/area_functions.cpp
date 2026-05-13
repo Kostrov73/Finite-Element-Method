@@ -11,7 +11,8 @@ double true_function(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return sin(M_PI * t);
+    return z * t;
+    // return sin(M_PI * t);
 }
 
 double right_part(vector<double> point, double t)
@@ -20,7 +21,8 @@ double right_part(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return M_PI * cos(M_PI * t);
+    return z;
+    // return M_PI * cos(M_PI * t);
 }
 
 vector<double> u_0(const Grid &grid, double t0)
@@ -40,7 +42,7 @@ double lambda(int i, double t = 0)
     case 1:
         return 1.0;
     default:
-        return 7.0;
+        return 1.0;
     }
 }
 
@@ -74,7 +76,7 @@ double g(int idx, vector<double> point, double t)
     }
 }
 
-double teta(int idx, vector<double> point, double t = 0)
+double teta(int idx, vector<double> point, double t)
 {
     double x, y, z;
     x = point[0];
@@ -83,11 +85,11 @@ double teta(int idx, vector<double> point, double t = 0)
     switch (idx)
     {
     case 1:
-        return 0;
+        return -x * t;
     case 2:
         return 0;
     case 3:
-        return -1;
+        return -z * t;
     case 4:
         return 1;
     case 5:
@@ -99,18 +101,18 @@ double teta(int idx, vector<double> point, double t = 0)
     }
 }
 // К матрице
-double alpha(int idx, vector<double> point, double t = 0)
+double beta(int idx, vector<double> point, double t)
 {
     double x, y, z;
     x = point[0];
     y = point[1];
     z = point[2];
 
-    return 1e20;
+    return 1.0e15;
 }
 
 // К вектору
-double beta(int idx, vector<double> point, double t = 0)
+double u_beta(int idx, vector<double> point, double t)
 {
     double x, y, z;
     x = point[0];
@@ -119,9 +121,9 @@ double beta(int idx, vector<double> point, double t = 0)
     switch (idx)
     {
     case 1:
-        return -lambda(idx) * x * y;
+        return -lambda(idx) * t;
     case 2:
-        return lambda(idx) * 0 + alpha(idx, point) * x;
+        return t + lambda(idx) * t / beta(idx, point, t);
     case 3:
         return -1;
     case 4:

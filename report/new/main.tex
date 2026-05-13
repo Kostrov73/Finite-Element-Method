@@ -203,33 +203,72 @@ b_i^{k} = \int_\Omega f^{k}\psi_i\,d\Omega + \int_{\partial\Omega} \beta u_\beta
 \]
 Умножая на $\tau_k$, получаем окончательный вид схемы Кранка–Николсона:
 \[
-\boxed{\left( M + \frac{\tau_k}{2}\,(G+M^{\partial}) \right) q^{k}
-= \left( M - \frac{\tau_k}{2}\,(G+M^{\partial}) \right) q^{k-1} + \frac{\tau_k}{2}\,(b^{k-1}+b^{k})}.
+\boxed{
+\left( M + \frac{\tau_k}{2}\,\bigl( G + M^{S_3} \bigr) \right) q^k
+\;=\;
+\left( M - \frac{\tau_k}{2}\,\bigl( G + M^{S_3} \bigr) \right) q^{k-1}
+\;+\;
+\frac{\tau_k}{2}\,\bigl( b^{k-1} + b^k \bigr).
+}
 \]
 
 
 \section{Учёт краевых условий}
-\subsection{Вторые и третье краевые условия}
 
-Вначале учитываются вторые и третьи краевые условия. Элементы матрицы и вектора правой части конечноэлементной СЛАУ представляют собой сумму объёмных и поверхностных интегралов:
+При вычислении левой матрицы и правого вектора СЛАУ вклад от краевых условий добавляется к стандартным объёмным интегралам. В схеме Кранка–Николсона эти вклады формируются следующим образом.
 
+\subsection{Условие второго рода}
 \[
-A_{ij} = A_{ij}^{\Omega} + A_{ij}^{S_3}, \quad b_i = b_i^{\Omega} + b_i^{S_2} + b_i^{S_3}.
+\lambda\frac{\partial u}{\partial n} = \theta \quad \text{на } S_2.
 \]
 
-Слагаемые $A_{ij}^{S_3}$, $b_i^{S_2}$ и $b_i^{S_3}$ будем считать конечными элементами, размерность которых на единицу меньше размерности задачи. В нашей задаче эти элементы "--- грани. 
-Таким образом, поверхностные интегралы, так же как и объёмные, могут быть вычислены как сумма интегралов по конечным элементам меньшей размерности:
+Это условие даёт только вклад в правую часть, который вычисляется на полуцелом слое:
+\[
+b_i^{S_2} = \frac{\tau_k}{2} \int_{S_2} \theta(t_{k-1/2})\,\psi_i\,dS,
+\]
+где $\theta(t_{k-1/2})$ можно заменить полусуммой $\frac{\theta(t_{k-1})+\theta(t_k)}{2}$ с сохранением второго порядка аппроксимации.
+
+\subsubsection*{Интегрирование по граням}
+
+Поверхностные интегралы, так же как и объёмные, вычисляются как сумма интегралов по конечным элементам меньшей размерности (граням). Для каждой грани $S_2^m$ или $S_3^m$ используется численное интегрирование (квадратура Гаусса $2\times 2$):
 
 \[
-A_{ij}^{S_3} = \int_{S_3} \beta \psi_j \psi_i \, dS = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta \psi_j \psi_i \, dS,
+\int_{S_3^m} \beta \psi_j \psi_i \, dS \approx \sum_{p=1}^{2}\sum_{q=1}^{2} \beta(\xi_p,\eta_q) \psi_j(\xi_p,\eta_q) \psi_i(\xi_p,\eta_q) \, w_p w_q \, |J|,
 \]
-
 \[
-b_i^{S_2} = \sum_{m=1}^{M^{S_2}} \int_{S_2^m} \theta \psi_i \, dS, \quad 
-b_i^{S_3} = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta u_\beta \psi_i \, dS,
+\int_{S_2^m} \theta \psi_i \, dS \approx \sum_{p=1}^{2}\sum_{q=1}^{2} \theta(\xi_p,\eta_q) \psi_i(\xi_p,\eta_q) \, w_p w_q \, |J|,
+\]
+и аналогично для интеграла с $u_\beta$.
+
+
+\subsection{Условие третьего рода}
+\[
+\lambda\frac{\partial u}{\partial n} + \beta u = \beta u_\beta \quad \text{на } S_3.
 \]
 
-где $M^{S_2}, M^{S_3}$ --- количество граней, на которых заданы вторые и третьи краевые условия соответственно. Интеграллы считаются методом Гаусса 2$\times$2.
+После интегрирования по частям и усреднения по времени на полуцелом слое получаем:
+\begin{itemize}
+    \item \textbf{В левую матрицу} добавляется вклад
+    \[
+    A_{ij}^{S_3} = \frac{\tau_k}{2} \int_{S_3} \beta \psi_j \psi_i \, dS.
+    \]
+    \item \textbf{В правую часть}, кроме усреднённой объёмной нагрузки, добавляются два члена, связанные с $S_3$:
+    \[
+    b_i^{S_3,\text{неодн}} = \frac{\tau_k}{2} \int_{S_3} \beta u_\beta(t_{k-1/2})\,\psi_i\,dS,
+    \]
+    и
+    \[
+    b_i^{S_3,\text{пред}} = -\frac{\tau_k}{2} \int_{S_3} \beta u^{k-1}\psi_i\,dS,
+    \]
+    где $u^{k-1}$ – известное решение на предыдущем слое. Второе слагаемое обычно пересчитывается через умножение матрицы $M^{S_3}$ на вектор $q^{k-1}$.
+\end{itemize}
+
+Таким образом, полная матрица $M^{S_3}$ (без множителя $\tau_k/2$) определяется как
+\[
+M^{S_3}_{ij} = \int_{S_3} \beta \psi_j \psi_i \, dS = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta \psi_j \psi_i \, dS,
+\]
+и её вклад в левую часть – $\frac{\tau_k}{2} M^{S_3}$, а в правую часть (при переносе $u^{k-1}$) – $-\frac{\tau_k}{2} M^{S_3} q^{k-1}$.
+
 
 \subsection{Учёт первых краевых условий}
 
@@ -264,8 +303,15 @@ b_i^{S_3} = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta u_\beta \psi_i \, dS,
 \textbf{Bound} — класс для представления граней элементов с краевыми условиями.\\
 Методы: вычисление Якобиана на границах, определение типов границ.
 
-\textbf{System} — главный класс, осуществляющий решение задачи.\\
+\textbf{ILU0Preconditioner} — класс предобуславливателя, для решения СЛАУ.\\
+Методы: ILU(0) разложение.
+
+\textbf{System} — класс, осуществляющий сборку и решение системы на каждом шаге.\\
 Методы: сборка глобальной системы, учёт краевых условий, решение СЛАУ методом сопряжённых градиентов, вывод результата.
+
+\textbf{TimeSeries} — главный класс, осуществляющий решение задачи.\\
+Методы: связь решений на каждом шаге по времени.
+
 
 Программа использует линейные базисные функции на прямых призмах с четырёхугольным основанием, численное интегрирование по Гауссу, разреженное хранение матрицы в CSR формате и решает СЛАУ методом GMRES с ILU(0) предобуславливанием.
 
@@ -298,202 +344,58 @@ b_i^{S_3} = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta u_\beta \psi_i \, dS,
 
 \section{Тестирование программы}
 \subsection{Тесты на работоспособность}
-\(div\, grad\, u = f\) \\
-\noindent
-\begin{minipage}[t]{0.4\textwidth}
-  \vspace{0em}
-    \includegraphics[width=\linewidth]{pictures/plot_1.png}
-    \label{fig:mesh}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.3\textwidth}
-  \vspace{3em}
-    \begin{tabular}{l}
-        \toprule
-        Граничные условия \\[5pt]
-        \midrule
-        $u|_{s_1} = xy\ (z = 0)$ \\[5pt]
-        $u|_{s_2} = xy + y + x\ (z = 1)$ \\[5pt]
-        $u|_{s_3} = yz\ (x = 0)$ \\[5pt]
-        $u|_{s_4} = y + yz + z\ (x = 1)$ \\[5pt]
-        $u|_{s_5} = xz\ (y = 0)$ \\[5pt]
-        $u|_{s_6} = x + z + xz\ (y = 1)$ \\[5pt]
-        \bottomrule
-    \end{tabular}
-    \label{tab:nodes}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.25\textwidth}
-  \vspace{2.9em}
-    \begin{tabular}{cccc}
-        \toprule
-        n & q & $q*$ & $q-q* $ \\[5pt]
-        \midrule
-        0 & 0 & 0 & 0.00E+00 \\ [5pt]
-        1 & 0 & 0 & 0.00E+00 \\[5pt]
-        2 & 0 & 0 & 0.00E+00 \\[5pt]
-        3 & 1 & 1 & 0.00E+00 \\[5pt]
-        4 & 0 & 0 & 0.00E+00 \\[5pt]
-        5 & 1 & 1 & 0.00E+00 \\[5pt]
-        6 & 1 & 1 & 0.00E+00 \\[5pt]
-        7 & 3 & 3 & 0.00E+00 \\[5pt]
-        \bottomrule
-    \end{tabular}
-    \vspace{0.5em}
-    \label{tab:nodes}
-\end{minipage}
 
-  \vspace{2em}
+u=t
+
 
 \noindent
-\begin{minipage}[t]{0.4\textwidth}
-  boundary\_conditions\_1.txt:
-\begin{verbatim}
-6 
-1 0 1 2 3 1  
-1 0 2 4 6 2  
-1 4 5 6 7 3  
-1 0 3 5 7 4  
-1 0 1 4 5 5  
-1 2 3 6 7 6
-\end{verbatim}
-\end{minipage}
-  \vspace{1em}\\
-\noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
+Первые краевые условия на всех гранях:
 
 
 \noindent
 \begin{minipage}[t]{0.4\textwidth}
   \vspace{0em}
-    \includegraphics[width=1\linewidth]{pictures/plot_2.png}
+    \includegraphics[width=\linewidth]{pictures/plot_2.png}
     \label{fig:test_mesh}
 \end{minipage}
 \hfill
-\begin{minipage}[t]{0.3\textwidth}
-  \vspace{3em}
-    \begin{tabular}{l}
-        \toprule
-        Граничные условия \\[5pt]
-        \midrule
-        $u|_{s_1} = xy\ (z = 0)$ \\[5pt]
-        $u|_{s_2} = xy + y + x\ (z = 1)$ \\[5pt]
-        $u|_{s_3} = yz\ (x = 0)$ \\[5pt]
-        $u|_{s_4} = y + yz + z\ (x = 1)$ \\[5pt]
-        $u|_{s_5} = xz\ (y = 0)$ \\[5pt]
-        $u|_{s_6} = x + z + xz\ (y = 1)$ \\[5pt]
-        \bottomrule
-    \end{tabular}
-    \label{tab:test_boundary}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.25\textwidth}
+\begin{minipage}[t]{0.4\textwidth}
   \vspace{2.9em}
     \begin{tabular}{c|ccc}
         \toprule
-        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        t & $L_2$ error \\[5pt]
         \midrule
-        0 & 0 & 0 & 0.00E+00 \\ [5pt]
-        1 & 0 & 0 & 0.00E+00 \\[5pt]
-        2 & 0 & 0 & 0.00E+00 \\[5pt]
-        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
-        24 & 1 & 1 & 0.00E+00 \\[5pt]
-        25 & 2 & 2 & 0.00E+00 \\[5pt]
-        26 & 3 & 3 & 0.00E+00 \\[5pt]
+        2.500000 &       0.00e+00 \\ [5pt]
+        5.000000 &       0.00e+00 \\ [5pt]
         \bottomrule
     \end{tabular}
     \vspace{0.5em}
     \label{tab:test_solution}
 \end{minipage}
 
-\vspace{2em}
-
 \noindent
-\begin{minipage}[t]{0.4\textwidth}
-  boundary\_conditions\_1.txt:
-\begin{verbatim}
-24
-0 1 3 4 1
-1 2 4 5 1
-3 4 6 7 1
-4 5 7 8 1
-...
-\end{verbatim}
-\end{minipage}
-
-
+Вторые краевые условия на нижней грани:
 
 \noindent
 \begin{minipage}[t]{0.4\textwidth}
   \vspace{0em}
-    \includegraphics[width=1\linewidth]{pictures/plot_2.png}
+    \includegraphics[width=\linewidth]{pictures/plot_2.png}
     \label{fig:test_mesh}
 \end{minipage}
 \hfill
-\begin{minipage}[t]{0.3\textwidth}
-  \vspace{3em}
-    \begin{tabular}{l}
-        \toprule
-        Граничные условия \\[5pt]
-        \midrule
-        $u|_{s_1} = xy\ (z = 0)$ \\[5pt]
-        $\left. \frac{\partial u}{\partial n} \right|_{S_2} = x + y\ (z = 1)$ \\[5pt]
-        $u|_{s_3} = yz\ (x = 0)$ \\[5pt]
-        $u|_{s_4} = y + yz + z\ (x = 1)$ \\[5pt]
-        $u|_{s_5} = xz\ (y = 0)$ \\[5pt]
-        $u|_{s_6} = x + z + xz\ (y = 1)$ \\[5pt]
-        \bottomrule
-    \end{tabular}
-    \label{tab:test_boundary}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.25\textwidth}
+\begin{minipage}[t]{0.4\textwidth}
   \vspace{2.9em}
     \begin{tabular}{c|ccc}
         \toprule
-        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        t & $L_2$ error \\[5pt]
         \midrule
-        0 & 0 & 0 & 0.00E+00 \\ [5pt]
-        1 & 0 & 0 & 0.00E+00 \\[5pt]
-        2 & 0 & 0 & 0.00E+00 \\[5pt]
-        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
-        24 & 1 & 1 & 0.00E+00 \\[5pt]
-        25 & 2 & 2 & 0.00E+00 \\[5pt]
-        26 & 3 & 3 & 0.00E+00 \\[5pt]
+        2.500000 &       0.00e+00 \\ [5pt]
+        5.000000 &       0.00e+00 \\ [5pt]
         \bottomrule
     \end{tabular}
     \vspace{0.5em}
+    \label{tab:test_solution}
 \end{minipage}
-\vspace{2em}
-
-\noindent
-\begin{minipage}[t]{0.4\textwidth}
-  boundary\_conditions\_1.txt:
-\begin{verbatim}
-20
-0 1 3 4 1
-1 2 4 5 1
-3 4 6 7 1
-4 5 7 8 1
-0 3 9 12 3
-3 6 12 15 3
-...
-\end{verbatim}
-  \label{tab:first_boundary}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.6\textwidth}
-  boundary\_conditions\_2.txt:
-\begin{verbatim}
-4
-18 19 21 22 2
-19 20 22 23 2
-21 22 24 25 2
-22 23 25 26 2
-\end{verbatim}
-\end{minipage}
-
-
-  \vspace{3em}
 
 \noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
 
@@ -546,50 +448,6 @@ b_i^{S_3} = \sum_{m=1}^{M^{S_3}} \int_{S_3^m} \beta u_\beta \psi_i \, dS,
 \end{minipage}
 \vspace{2em}
 
-\noindent
-\begin{minipage}[t]{0.3\textwidth}
-  boundary\_conditions\_1.txt:
-\begin{verbatim}
-12
-2 5 11 14 4
-5 8 14 17 4
-11 14 20 23 4
-14 17 23 26 4
-0 1 9 10 5
-1 2 10 11 5
-...
-\end{verbatim}
-  \label{tab:first_boundary_3}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.3\textwidth}
-  boundary\_conditions\_2.txt:
-\begin{verbatim}
-8
-18 19 21 22 2
-19 20 22 23 2
-21 22 24 25 2
-22 23 25 26 2
-0 3 9 12 3
-3 6 12 15 3
-9 12 18 21 3
-12 15 21 24 3
-\end{verbatim}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.3\textwidth}
-  boundary\_conditions\_3.txt:
-\begin{verbatim}
-4
-0 1 3 4 1
-1 2 4 5 1
-3 4 6 7 1
-4 5 7 8 1
-\end{verbatim}
-\end{minipage}
-
-
-  \vspace{2em}
 
 \noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
 \vspace{1em}\\

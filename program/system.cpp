@@ -64,7 +64,7 @@ public:
         for (int i = 0; i < n; ++i)
             f[i] += Bu_prev[i] + (dt / 2.0) * (F_curr[i] + F_prev[i]);
 
-        accountingSecondBoundaryConditions(gr, t_curr - dt / 2.0, dt);
+        accountingSecondBoundaryConditions(gr, t_curr, t_prev);
         accountingFirstBoundaryConditions(gr, t_curr);
 
         // ILU0Preconditioner precon(gm); // строит ILU0-разложение
@@ -306,12 +306,12 @@ public:
 
         int num_faces, area;
         vector<int> nodes(4);
-        vector<double> f_adding(n, 0.0);
         in >> num_faces;
         GlobalMatrix gm_adding(grid);
 
         for (int face_idx = 0; face_idx < num_faces; face_idx++)
         {
+            vector<double> f_adding(n, 0.0);
             in >> nodes[0] >> nodes[1] >> nodes[2] >> nodes[3] >> area;
 
             Bound bound(nodes);
@@ -383,7 +383,7 @@ public:
         return gm_adding;
     }
 
-    void accountingSecondBoundaryConditions(const Grid &grid, double t, double dt)
+    void accountingSecondBoundaryConditions(const Grid &grid, double t_curr, double t_prev)
     {
         ifstream in("tests/boundary_conditions_2.txt");
         if (!in.is_open())
@@ -450,7 +450,8 @@ public:
                     double y_value = y.value_with_coef({loc_xi1, loc_xi2});
                     double z_value = z.value_with_coef({loc_xi1, loc_xi2});
 
-                    double factor = teta(area, {x_value, y_value, z_value}, t) * weight * abs(detJ) * (dt);
+                    double teta_val = (teta(area, {x_value, y_value, z_value}, t_prev) + teta(area, {x_value, y_value, z_value}, t_curr)) * 0.5;
+                    double factor = teta_val * weight * abs(detJ) * (t_curr - t_prev);
                     for (int ii = 0; ii < 4; ii++)
                         f[nodes[ii]] += psi_values[ii] * factor;
                 }

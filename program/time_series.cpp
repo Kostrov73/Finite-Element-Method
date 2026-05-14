@@ -63,7 +63,7 @@ public:
     void solve(const Grid &gr, double tol = 1e-14, int max_iter = 10000)
     {
         System system(gr);
-        system.generateAllConditions({{2, 3, 4, 5, 6}, {}, {2}});
+        system.generateAllConditions({{2, 3, 4, 5, 6}, {}, {1}});
 
         solutions.clear();
 

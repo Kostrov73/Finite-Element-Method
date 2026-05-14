@@ -11,7 +11,7 @@ double true_function(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return z * t;
+    return x * y * z * t  * t;
     // return sin(M_PI * t);
 }
 
@@ -21,8 +21,34 @@ double right_part(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return z;
+    return 2 * t * x * y * z;
     // return M_PI * cos(M_PI * t);
+}
+
+double teta(int idx, vector<double> point, double t)
+{
+    double x, y, z;
+    x = point[0];
+    y = point[1];
+    z = point[2];
+    switch (idx)
+    {
+    case 1:
+        return -x * y * t * t;
+    case 2:
+        return x * y * t;
+    case 3:
+        return -y * z * t;
+    case 4:
+        return y * z * t;
+    case 5:
+        return -x * z * t;
+    case 6:
+        return x * z * t;
+    default:
+        cout << "Wrong side number in teta" << endl;
+        return 7;
+    }
 }
 
 vector<double> u_0(const Grid &grid, double t0)
@@ -76,30 +102,6 @@ double g(int idx, vector<double> point, double t)
     }
 }
 
-double teta(int idx, vector<double> point, double t)
-{
-    double x, y, z;
-    x = point[0];
-    y = point[1];
-    z = point[2];
-    switch (idx)
-    {
-    case 1:
-        return -x * t;
-    case 2:
-        return 0;
-    case 3:
-        return -z * t;
-    case 4:
-        return 1;
-    case 5:
-        return -1;
-    case 6:
-        return 1;
-    default:
-        return 7;
-    }
-}
 // К матрице
 double beta(int idx, vector<double> point, double t)
 {
@@ -118,21 +120,6 @@ double u_beta(int idx, vector<double> point, double t)
     x = point[0];
     y = point[1];
     z = point[2];
-    switch (idx)
-    {
-    case 1:
-        return -lambda(idx) * t;
-    case 2:
-        return t + lambda(idx) * t / beta(idx, point, t);
-    case 3:
-        return -1;
-    case 4:
-        return 1;
-    case 5:
-        return 0;
-    case 6:
-        return 0;
-    default:
-        return 7;
-    }
+
+    return lambda(idx) * teta(idx, point, t) + beta(idx, point, t) * true_function(point, t);
 }

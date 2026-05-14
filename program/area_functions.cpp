@@ -11,7 +11,7 @@ double true_function(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return x * y * z * t  * t;
+    return x * y * z * t * t;
     // return sin(M_PI * t);
 }
 
@@ -21,8 +21,19 @@ double right_part(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return 2 * t * x * y * z;
+    return 2.0 * t * x * y * z;
     // return M_PI * cos(M_PI * t);
+}
+
+double lambda(int i, double t = 0)
+{
+    switch (i)
+    {
+    case 1:
+        return 1.0;
+    default:
+        return 1.0;
+    }
 }
 
 double teta(int idx, vector<double> point, double t)
@@ -34,17 +45,17 @@ double teta(int idx, vector<double> point, double t)
     switch (idx)
     {
     case 1:
-        return -x * y * t * t;
+        return -x * y * t * t * lambda(idx);
     case 2:
-        return x * y * t;
+        return x * y * t * lambda(idx);
     case 3:
-        return -y * z * t;
+        return -y * z * t * lambda(idx);
     case 4:
-        return y * z * t;
+        return y * z * t * lambda(idx);
     case 5:
-        return -x * z * t;
+        return -x * z * t * lambda(idx);
     case 6:
-        return x * z * t;
+        return x * z * t * lambda(idx);
     default:
         cout << "Wrong side number in teta" << endl;
         return 7;
@@ -59,17 +70,6 @@ vector<double> u_0(const Grid &grid, double t0)
         u0[i] = true_function(grid.nodes[i].get_coordinate(), t0);
     }
     return u0;
-}
-
-double lambda(int i, double t = 0)
-{
-    switch (i)
-    {
-    case 1:
-        return 1.0;
-    default:
-        return 1.0;
-    }
 }
 
 double sigma(int i, double t = 0)

@@ -128,7 +128,7 @@ public:
             double error = fabs(solution[i] - AS);
 
             if (error <= 1e-14)
-                error = 0;
+                error = 0.0;
 
             cout << fixed << setw(4) << i << " &"
                  << setw(10) << setprecision(3) << solution[i] << " &"
@@ -143,7 +143,7 @@ public:
             }
         }
     }
-    // В классе System добавьте метод:
+
     double computeL2Error(const Grid &grid, double t) const
     {
         double error_sq = 0.0;
@@ -208,6 +208,7 @@ public:
                         double detJ = fabs(J.determinant());
 
                         double diff = u_exact - u_num;
+                        // cout << diff << endl;
                         error_sq += diff * diff * weight * detJ;
                         volume += weight * detJ;
                     }

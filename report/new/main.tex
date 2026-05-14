@@ -303,9 +303,6 @@ M^{S_3}_{ij} = \int_{S_3} \beta \psi_j \psi_i \, dS = \sum_{m=1}^{M^{S_3}} \int_
 \textbf{Bound} — класс для представления граней элементов с краевыми условиями.\\
 Методы: вычисление Якобиана на границах, определение типов границ.
 
-\textbf{ILU0Preconditioner} — класс предобуславливателя, для решения СЛАУ.\\
-Методы: ILU(0) разложение.
-
 \textbf{System} — класс, осуществляющий сборку и решение системы на каждом шаге.\\
 Методы: сборка глобальной системы, учёт краевых условий, решение СЛАУ методом сопряжённых градиентов, вывод результата.
 
@@ -313,7 +310,7 @@ M^{S_3}_{ij} = \int_{S_3} \beta \psi_j \psi_i \, dS = \sum_{m=1}^{M^{S_3}} \int_
 Методы: связь решений на каждом шаге по времени.
 
 
-Программа использует линейные базисные функции на прямых призмах с четырёхугольным основанием, численное интегрирование по Гауссу, разреженное хранение матрицы в CSR формате и решает СЛАУ методом GMRES с ILU(0) предобуславливанием.
+Программа использует линейные базисные функции на прямых призмах с четырёхугольным основанием, численное интегрирование по Гауссу, разреженное хранение матрицы в CSR формате и решает СЛАУ при помощи МСГ.
 
 \subsection{Форматы хранения данных}
 
@@ -343,17 +340,17 @@ M^{S_3}_{ij} = \int_{S_3} \beta \psi_j \psi_i \, dS = \sum_{m=1}^{M^{S_3}} \int_
 
 
 \section{Тестирование программы}
-\subsection{Тесты на работоспособность}
-
-u=t
+\subsection{Тест на работоспособность}
 
 
 \noindent
-Первые краевые условия на всех гранях:
 
+$u=xyzt^2$
+
+Вторые краевые условия на нижней грани, третьи краевые условия на левой грани(на остальных первые краевые):
 
 \noindent
-\begin{minipage}[t]{0.4\textwidth}
+\begin{minipage}[t]{0.37\textwidth}
   \vspace{0em}
     \includegraphics[width=\linewidth]{pictures/plot_2.png}
     \label{fig:test_mesh}
@@ -365,247 +362,102 @@ u=t
         \toprule
         t & $L_2$ error \\[5pt]
         \midrule
-        2.500000 &       0.00e+00 \\ [5pt]
-        5.000000 &       0.00e+00 \\ [5pt]
+        0.250000 &       0.00e+00 \\ [5pt]
+        0.500000 &       0.00e+00 \\ [5pt]
+        0.750000 &       0.00e+00 \\ [5pt]
+        1.000000 &       0.00e+00 \\ [5pt]
         \bottomrule
     \end{tabular}
     \vspace{0.5em}
     \label{tab:test_solution}
 \end{minipage}
 
-\noindent
-Вторые краевые условия на нижней грани:
 
-\noindent
-\begin{minipage}[t]{0.4\textwidth}
-  \vspace{0em}
-    \includegraphics[width=\linewidth]{pictures/plot_2.png}
-    \label{fig:test_mesh}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.4\textwidth}
-  \vspace{2.9em}
-    \begin{tabular}{c|ccc}
-        \toprule
-        t & $L_2$ error \\[5pt]
-        \midrule
-        2.500000 &       0.00e+00 \\ [5pt]
-        5.000000 &       0.00e+00 \\ [5pt]
-        \bottomrule
-    \end{tabular}
-    \vspace{0.5em}
-    \label{tab:test_solution}
-\end{minipage}
-
-\noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
-
-\noindent
-\begin{minipage}[t]{0.35\textwidth}
-  \vspace{0em}
-    \includegraphics[width=1\linewidth]{pictures/plot_3.png}
-    \label{fig:test_mesh_3}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.25\textwidth}
-  \vspace{3em}
-    \begin{tabular}{l}
-        \toprule
-        Граничные условия \\[5pt]
-        \midrule
-        $-\lambda\ xy + \alpha u|_{s_1} = \beta\ (z = 0)$ \\[5pt]
-        $\left. \frac{\partial u}{\partial n} \right|_{S_2} = xy\ (z = 2)$ \\[5pt]
-        $\left. \frac{\partial u}{\partial n} \right|_{S_3} = -yz\ (x = 0)$ \\[5pt]
-        $u|_{s_4} = 2yz\ (x = 2)$ \\[5pt]
-        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
-        $u|_{S_6} = 2xz\ (y = 2)$ \\[5pt]
-        \bottomrule
-    \end{tabular}
-    \label{tab:test_boundary_3}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.3\textwidth}
-  \vspace{2.96em}
-    \begin{tabular}{c|ccc}
-        \toprule
-        n & q & $q*$ & $|q-q*|$ \\[5pt]
-        \midrule
-        0 & 0 & 0 & 0.00E+00 \\ [5pt]
-        1 & 0 & 0 & 0.00E+00 \\[5pt]
-        2 & 0 & 0 & 0.00E+00 \\[5pt]
-        3 & 2.38e-16 & 0 & 2.38e-16 \\[5pt]
-        4 & 5.57e-17 & 0 & 5.57e-17 \\[5pt]
-        5 & 0 & 0 & 0.00E+00 \\[5pt]
-        6 & 0 & 0 & 0.00E+00 \\[5pt]
-        7 & 0 & 0 & 0.00E+00 \\[5pt]
-        8 & 0 & 0 & 0.00E+00 \\[5pt]
-        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
-        24 & -5.56e-16 & 0 & 5.56e-16 \\[5pt]
-        25 & 2 & 2 & 0.00E+00 \\[5pt]
-        26 & 4 & 4 & 0.00E+00 \\[5pt]
-        \bottomrule
-    \end{tabular}
-    \vspace{0.5em}
-\end{minipage}
-\vspace{2em}
-
-
-\noindent\hspace*{-\leftmargin}\rule{\dimexpr\textwidth+\leftmargin+\rightmargin}{0.4pt}
-\vspace{1em}\\
 \noindent
 Тест для 
-\(\lambda = 0.0, \
-\gamma = 5.0:
+\(\lambda = 3.0, \
+\sigma = 7.0.
 \)\\
+Краевые условия те же.
+
+
 \noindent
-\begin{minipage}[t]{0.35\textwidth}
+\begin{minipage}[t]{0.37\textwidth}
   \vspace{0em}
-    \includegraphics[width=1\linewidth]{pictures/plot_3.png}
-    \label{fig:test_mesh_4}
+    \includegraphics[width=\linewidth]{pictures/plot_2.png}
+    \label{fig:test_mesh}
 \end{minipage}
 \hfill
-\begin{minipage}[t]{0.25\textwidth}
-  \vspace{3em}
-    \begin{tabular}{l}
-        \toprule
-        Граничные условия \\[5pt]
-        \midrule
-        $-\lambda \ xy + \alpha u|_{s_1} = \beta\ (z = 0)$ \\[5pt]
-        $\left. \frac{\partial u}{\partial n} \right|_{S_2} = xy\ (z = 2)$ \\[5pt]
-        $\left. \frac{\partial u}{\partial n} \right|_{S_3} = -yz\ (x = 0)$ \\[5pt]
-        $u|_{s_4} = 2yz\ (x = 2)$ \\[5pt]
-        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
-        $u|_{S_6} = 2xz\ (y = 2)$ \\[5pt]
-        \bottomrule
-    \end{tabular}
-    \label{tab:test_boundary_4}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.3\textwidth}
+\begin{minipage}[t]{0.4\textwidth}
   \vspace{2.9em}
     \begin{tabular}{c|ccc}
         \toprule
-        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        t & $L_2$ error \\[5pt]
         \midrule
-        0 & 0 & 0 & 0.00E+00 \\ [5pt]
-        1 & 0 & 0 & 0.00E+00 \\[5pt]
-        2 & 0 & 0 & 0.00E+00 \\[5pt]
-        3 & -7.64e-18 & 0 & 7.64e-18 \\[5pt]
-        4 & 5.57e-17 & 0 & 5.57e-17 \\[5pt]
-        5 & 0 & 0 & 0.00E+00 \\[5pt]
-        6 & 0 & 0 & 0.00E+00 \\[5pt]
-        7 & -5.56e-16 & 0 & 5.56e-16 \\[5pt]
-        8 & 0 & 0 & 0.00E+00 \\[5pt]
-        $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\[5pt]
-        24 & 2 & 2 & 0.00E+00 \\[5pt]
-        25 & 4 & 4 & 0.00E+00 \\[5pt]
-        26 & 8 & 8 & 0.00E+00 \\[5pt]
+        0.250000 &       0.00e+00 \\ [5pt]
+        0.500000 &       0.00e+00 \\ [5pt]
+        0.750000 &       0.00e+00 \\ [5pt]
+        1.000000 &       0.00e+00 \\ [5pt]
         \bottomrule
     \end{tabular}
     \vspace{0.5em}
-\end{minipage}
-\vspace{2em}
-
-\noindent
-\begin{minipage}[t]{0.3\textwidth}
-  boundary\_conditions\_1.txt:
-\begin{verbatim}
-12
-2 5 11 14 4
-5 8 14 17 4
-11 14 20 23 4
-14 17 23 26 4
-0 1 9 10 5
-1 2 10 11 5
-...
-\end{verbatim}
-  \label{tab:first_boundary_4}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.3\textwidth}
-  boundary\_conditions\_2.txt:
-\begin{verbatim}
-8
-0 3 9 12 3
-3 6 12 15 3
-9 12 18 21 3
-12 15 21 24 3
-6 7 15 16 6
-7 8 16 17 6
-15 16 24 25 6
-16 17 25 26 6
-\end{verbatim}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.25\textwidth}
-  boundary\_conditions\_3.txt:
-\begin{verbatim}
-4
-18 19 21 22 2
-19 20 22 23 2
-21 22 24 25 2
-22 23 25 26 2
-\end{verbatim}
+    \label{tab:test_solution}
 \end{minipage}
 
 \subsection{Тест на четырехугольное основание}
-$u = xyz$\\
+$u = t^2$\\
 \noindent
-\begin{minipage}[t]{0.35\textwidth}
+\begin{minipage}[t]{0.37\textwidth}
   \vspace{0em}
-    \includegraphics[width=1\linewidth]{pictures/plot_4.png}
-    \label{fig:test_mesh_4}
+    \includegraphics[width=\linewidth]{pictures/plot_4.png}
+    \label{fig:test_mesh}
 \end{minipage}
 \hfill
 \begin{minipage}[t]{0.4\textwidth}
-  \vspace{3em}
-    \begin{tabular}{l}
-        \toprule
-        Граничные условия \\[5pt]
-        \midrule
-        $u|_{s_1} = 0\ (z = 0)$ \\[5pt]
-        $u|_{s_2} = yz\ (z = 1)$ \\[5pt]
-        $u|_{s_3} = y^2z\ (y = x)$ \\[5pt]
-        $u|_{s_4} = yz(y+0.5)\ (y = x - 0.5)$ \\[5pt]
-        $u|_{s_5} = 0\ (y = 0)$ \\[5pt]
-        $u|_{S_6} = xz\ (y = 1)$ \\[5pt]
-        \bottomrule
-    \end{tabular}
-    \label{tab:test_boundary_4}
-\end{minipage}
-\\
-\noindent
-\begin{minipage}[t]{0.4\textwidth}
-  \vspace{0em}
-    \includegraphics[width=1\linewidth]{pictures/full_kriv_plot.png}
-    \label{fig:test_mesh_4}
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.39\textwidth}
   \vspace{2.9em}
     \begin{tabular}{c|ccc}
         \toprule
-        n & q & $q*$ & $|q-q*|$ \\[5pt]
+        t & $L_2$ error \\[5pt]
         \midrule
-        0 &     0.000 &          0.000 &       0.00e+00\\[5pt]
-        1 &     0.000 &          0.000 &       0.00e+00\\[5pt]
-        2 &     0.000 &          0.000 &       0.00e+00\\[5pt]
-        3 &     0.000 &          0.000 &       0.00e+00\\[5pt]
-        4 &     0.000 &          0.000 &       0.00e+00\\[5pt]
-        5 &     0.000 &          0.000 &       0.00e+00\\[5pt]
-        \vdots & \vdots & \vdots & \vdots \\[5pt]
-        23 &     0.500 &          0.500 &       0.00e+00\\[5pt]
-        24 &     1.000 &          1.000 &       0.00e+00\\[5pt]
-        25 &     1.250 &          1.250 &       0.00e+00\\[5pt]
-        26 &     1.500 &          1.500 &       0.00e+00\\[5pt]
-        
-
+        0.250000 &       0.00e+00 \\ [5pt]
+        0.500000 &       0.00e+00 \\ [5pt]
+        0.750000 &       0.00e+00 \\ [5pt]
+        1.000000 &       0.00e+00 \\ [5pt]
         \bottomrule
-    \end{tabular}    
+    \end{tabular}
     \vspace{0.5em}
-\end{minipage}    
-\vspace{2em}
+    \label{tab:test_solution}
+\end{minipage}
 
 
+$u = xyzt^2$\\
+\noindent
+\begin{minipage}[t]{0.37\textwidth}
+  \vspace{0em}
+    \includegraphics[width=\linewidth]{pictures/plot_4.png}
+    \label{fig:test_mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|ccc}
+        \toprule
+        t & $L_2$ error \\[5pt]
+        \midrule
+        0.250000 &      1.5884e-03 \\ [5pt]
+        0.500000 &      6.4506e-03 \\ [5pt]
+        0.750000 &      1.4618e-02 \\ [5pt]
+        1.000000 &      2.6072e-02 \\ [5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+    \label{tab:test_solution}
+\end{minipage}
+
+L2 ошибка появляется из-за того, что отображение локальных координат в глобальные \\
+$(\xi, \eta, \zeta) \rightarrow (x, y, z)$
+не является аффинным преобразованием. Из-за этого и теряется порядок точности, несмотря на то, что 
+в узлах сетки погрешность отсутствует.
 
 
 \pagebreak

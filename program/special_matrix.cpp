@@ -74,7 +74,7 @@ public:
 
     // Заполнение матрицы массы
     void fillMassMatrix(const Grid &grid,
-                        double gamma)
+                        double var)
     {
         // Аналогично fillStiffnessMatrix, но с ψ_iψ_j вместо ∇ψ_i·∇ψ_j
         const Element &element = grid.elements[index];
@@ -115,7 +115,7 @@ public:
 
                     for (int ii = 0; ii < 8; ++ii)
                         for (int jj = 0; jj < 8; ++jj)
-                            data[ii][jj] += gamma * psi_values[ii] * psi_values[jj] * weight * detJ;
+                            data[ii][jj] += var * psi_values[ii] * psi_values[jj] * weight * detJ;
                 }
             }
         }

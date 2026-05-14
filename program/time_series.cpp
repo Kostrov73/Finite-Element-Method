@@ -60,10 +60,10 @@ public:
         }
     }
 
-    void solve(const Grid &gr, double tol = 1e-14, int max_iter = 10000)
+    void solve(const Grid &gr, vector<vector<int>> bc = {{1, 2, 3, 4, 5, 6}, {}, {}}, double tol = 1e-14, int max_iter = 10000)
     {
         System system(gr);
-        system.generateAllConditions({{2, 3, 4, 5, 6}, {}, {1}});
+        system.generateAllConditions(bc);
 
         solutions.clear();
 
@@ -76,15 +76,14 @@ public:
                                                 solutions.back(), tol, max_iter);
             // system.printSolutionWithError(gr, times[i]);
 
-            // 0 & 0 & 0 & 0.00E+00 \\ [5pt]
             cout << setprecision(6) << fixed;
             double error = system.computeL2Error(gr, times[i]);
-            cout << times[i] << " &";
+            cout << times[i] << " & ";
             if (error <= 1e-14)
                 cout << COLOR_GREEN << setw(15) << scientific << setprecision(2) << 0.0 << COLOR_RESET;
             else
             {
-                cout << COLOR_RED << setw(15) << setprecision(15) << error << COLOR_RESET;
+                cout << COLOR_RED << setw(15) << scientific << setprecision(4) << error << COLOR_RESET;
             }
             cout << " \\\\ [5pt]" << endl;
             solutions.push_back(u);

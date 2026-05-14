@@ -115,7 +115,7 @@ public:
                 double y = y_start + j * y_step;
                 for (int i = 0; i < x_points; i++)
                 {
-                    double x = x_start + i * x_step;
+                    double x = x_start + i * x_step + j * y_step;
                     out << setprecision(15) << x << " " << y << " " << z << endl;
                 }
             }

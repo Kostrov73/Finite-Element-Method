@@ -11,8 +11,8 @@ double true_function(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return x * y * z * t * t;
-    // return sin(M_PI * t);
+    // return x * x * y * y * z * z * t;
+    return sin(M_PI * x * t) + sin(M_PI * y * t) + sin(M_PI * z * t);
 }
 
 double right_part(vector<double> point, double t)
@@ -21,8 +21,8 @@ double right_part(vector<double> point, double t)
     double y = point[1];
     double z = point[2];
     // f Formula:
-    return 2.0 * t * x * y * z;
-    // return M_PI * cos(M_PI * t);
+    // return x * x * y * y * z * z - 2 * t * (x * x * y * y + x * x * z * z + y * y * z * z);
+    return M_PI * M_PI * t * t * true_function(point, t) + M_PI * (x * cos(M_PI * x * t) + y * cos(M_PI * y * t) + z * cos(M_PI * z * t));
 }
 
 double lambda(int i, double t = 0)

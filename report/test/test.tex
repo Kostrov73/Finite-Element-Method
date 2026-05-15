@@ -1,22 +1,54 @@
-\documentclass{article}
+\documentclass[a4paper]{article}
 \usepackage[utf8]{inputenc}
 \usepackage[T2A]{fontenc}
 \usepackage[english, russian]{babel}
 \usepackage{listings}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{geometry}
+\usepackage{array}
 
-% Минимальная настройка listings
+\usepackage{amsmath}    % основные математические команды
+\usepackage{amssymb}    % математические символы
+\usepackage{amsfonts}   % математические шрифты
+\usepackage{bm}         % жирные математические символы
+\usepackage{mathtools}  % расширения для amsmath
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{floatrow}
+\usepackage{wrapfig}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{minted}
+
 \lstset{
+    language=C++,
     basicstyle=\ttfamily\small,
-    numbers=left,
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{red},
+    backgroundcolor=\color{gray!10},
     frame=single,
-    breaklines=true
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    extendedchars=true,
+    inputencoding=utf8
 }
 
 \begin{document}
 
 \section{Пример кода}
 
-\begin{lstlisting}[caption={Простая программа на C++}]
+\begin{minted}[linenos, frame=lines, bgcolor=LightGray]{python}
+def hello():
+    print("Hello, world!")
+\end{minted}
+
+
+\begin{lstlisting}[]
 #pragma once
 #include <iostream>
 #include <string>
@@ -44,6 +76,9 @@ public:
     {
         return coordinate;
     }
+
+
+    // Interesting comment
 };
 \end{lstlisting}
 

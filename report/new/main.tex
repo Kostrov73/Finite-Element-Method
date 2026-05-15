@@ -122,7 +122,7 @@
   
 
 \[
-\lambda \frac{\partial u}{\partial n} \bigg|_{S_3} + \alpha u \bigg|_{S_3} = \beta, \tag{2.3}
+\lambda \frac{\partial u}{\partial n} \bigg|_{S_3} + \beta u \bigg|_{S_3} = \beta u_\beta, \tag{2.3}
 \]
 
 в которых \( u \bigg|_{S_i} \) --- значение искомой функции \( u \) на границе \( S_i \), а
@@ -204,9 +204,9 @@ b_i^{k} = \int_\Omega f^{k}\psi_i\,d\Omega + \int_{\partial\Omega} \beta u_\beta
 Умножая на $\tau_k$, получаем окончательный вид схемы Кранка–Николсона:
 \[
 \boxed{
-\left( M + \frac{\tau_k}{2}\,\bigl( G + M^{S_3} \bigr) \right) q^k
+\left( M + \frac{\tau_k}{2}\,\bigl( G + M^{\partial} \bigr) \right) q^k
 \;=\;
-\left( M - \frac{\tau_k}{2}\,\bigl( G + M^{S_3} \bigr) \right) q^{k-1}
+\left( M - \frac{\tau_k}{2}\,\bigl( G + M^{\partial} \bigr) \right) q^{k-1}
 \;+\;
 \frac{\tau_k}{2}\,\bigl( b^{k-1} + b^k \bigr).
 }
@@ -277,11 +277,13 @@ M^{S_3}_{ij} = \int_{S_3} \beta \psi_j \psi_i \, dS = \sum_{m=1}^{M^{S_3}} \int_
 а весам с этими номерами присвоены значения первого краевого условия в соответствующих узлах сетки. 
 На место исключенных уравнений нужно поставить уравнения вида \( q_i = u_g(x_i, y_i) \) (где \( (x_i, y_i) \) — координаты узла с глобальным номером \( i \), который лежит на границе с краевым условием первого рода), 
 т.~е. в матрице СЛАУ в \( i \)-й строке и \( i \)-м столбце на место диагонального элемента ставится единица, все недиагональные элементы этой строки и столбца обнуляются, \( i \)-й компоненте вектора правой части присваивается значение \( u_g(x_i, y_i) \),
-а из $j$-й компоненты отнимается значение $A[j, i] * u_g$.
+а из $j$-й компоненты отнимается значение $A[j, i] \cdot u_g$.
 
 \section{Структура программы}
 
 \subsection{Описание классов}
+
+
 \textbf{Node} — класс, представляющий узел сетки с координатами и индексом.\\
 Методы: получение координат и индекса узла.
 
@@ -318,25 +320,27 @@ M^{S_3}_{ij} = \int_{S_3} \beta \psi_j \psi_i \, dS = \sum_{m=1}^{M^{S_3}} \int_
 
 \textbf{Формат хранения элементов:} Файл содержит в первой строке число $M$ — общее количество конечных элементов, после чего в каждой из следующих $M$ строк записаны 9 чисел: 8 индексов узлов, образующих элемент (в глобальной нумерации), и номер области, к которой принадлежит элемент.
 
+\textbf{Формат хранения элементов:} Файл содержит решение задачи на каждам временном шаге. Значения в узлах разделены пробелом; каждый временной шаг записан на новой строке.
+
 \textbf{Формат хранения краевых условий:} Для каждого типа краевых условий создаётся отдельный файл (\texttt{boundary\_conditions\_1.txt}, \texttt{boundary\_conditions\_2.txt}, \texttt{boundary\_conditions\_3.txt}). Файл начинается с числа $K$ — количества граней, на которых задано соответствующее краевое условие, после чего в каждой из следующих $K$ строк записаны 5 значений: 4 индекса узлов грани и номер области, к которой принадлежит грань.
 
 \subsection{Функции коэффициентов и правой части}
 
 В файле \texttt{area\_functions.cpp} определены функции, задающие коэффициенты дифференциального уравнения и краевых условий в зависимости от номера области (area) и пространственных координат.
 
-\textbf{Функция getRightPart} — задаёт правую часть уравнения ($f$) в зависимости от координат точки.
+\textbf{Функция right\_part()} — задаёт правую часть уравнения ($f$) в зависимости от координат точки.
 
-\textbf{Функция lambda} — задаёт коэффициент диффузии ($\lambda$) в зависимости от номера области.
+\textbf{Функция lambda()} — задаёт коэффициент диффузии ($\lambda$) в зависимости от номера области.
 
-\textbf{Функция sigma} — задаёт коэффициент при производной по времени ($\sigma$) в зависимости от номера области.
+\textbf{Функция sigma()} — задаёт коэффициент при производной по времени ($\sigma$) в зависимости от номера области.
 
-\textbf{Функция g} — задаёт значения краевых условий первого рода ($u|_{S_1} = g$) в зависимости от номера области и координат точки. Различные значения заданы для областей с номерами от 1 до 6.
+\textbf{Функция g()} — задаёт значения краевых условий первого рода ($u|_{S_1} = g$) в зависимости от номера области и координат точки. Различные значения заданы для областей с номерами от 1 до 6.
 
-\textbf{Функция teta} — задаёт значения краевых условий второго рода ($\lambda \frac{\partial u}{\partial n} |_{S_2}= \theta$) в зависимости от номера области и координат точки. Различные значения заданы для областей с номерами от 1 до 6.
+\textbf{Функция teta()} — задаёт значения краевых условий второго рода ($\lambda \frac{\partial u}{\partial n} |_{S_2}= \theta$) в зависимости от номера области и координат точки. Различные значения заданы для областей с номерами от 1 до 6.
 
-\textbf{Функция alpha} — задаёт коэффициент $\alpha$ в краевых условиях третьего рода ($\lambda \frac{\partial u}{\partial n}|_{S_3} + \alpha u |_{S_3}= \beta$).
+\textbf{Функция beta()} — задаёт коэффициент $\beta$ в краевых условиях третьего рода.
 
-\textbf{Функция beta} — задаёт коэффициент $\beta$ в краевых условиях третьего рода.
+\textbf{Функция u\_beta()} — задаёт коэффициент $u_\beta$ в краевых условиях третьего рода.
 
 
 \section{Тестирование программы}
@@ -350,7 +354,7 @@ $u=xyzt^2$
 Вторые краевые условия на нижней грани, третьи краевые условия на левой грани(на остальных первые краевые):
 
 \noindent
-\begin{minipage}[t]{0.37\textwidth}
+\begin{minipage}[t]{0.3\textwidth}
   \vspace{0em}
     \includegraphics[width=\linewidth]{pictures/plot_2.png}
     \label{fig:test_mesh}
@@ -404,7 +408,7 @@ $u=xyzt^2$
     \label{tab:test_solution}
 \end{minipage}
 
-\subsection{Тест на четырехугольное основание}
+\subsection{Тест на неравномерную сетку по пространству}
 $u = t^2$\\
 \noindent
 \begin{minipage}[t]{0.37\textwidth}
@@ -454,13 +458,39 @@ $u = xyzt^2$\\
     \label{tab:test_solution}
 \end{minipage}
 
-L2 ошибка появляется из-за того, что отображение локальных координат в глобальные \\
+L2 ошибка появляется из-за того, что отображение 
 $(\xi, \eta, \zeta) \rightarrow (x, y, z)$
-не является аффинным преобразованием. Из-за этого и теряется порядок точности, несмотря на то, что 
-в узлах сетки погрешность отсутствует.
+локальных координат в глобальные не является аффинным преобразованием. 
+Из-за этого теряется порядок точности, несмотря на то, что в узлах сетки погрешность отсутствует.
 
+\subsection{Тест на неравномерную сетку по времени}
 
-\pagebreak
+$u=xyzt$,\\
+$t \in [0, 1]$ с параметром $q=1.5$:
+
+\noindent
+\begin{minipage}[t]{0.37\textwidth}
+  \vspace{0em}
+    \includegraphics[width=\linewidth]{pictures/plot_2.png}
+    \label{fig:test_mesh}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.4\textwidth}
+  \vspace{2.9em}
+    \begin{tabular}{c|c}
+        \toprule
+        t & $L_2$ error \\[5pt]
+        \midrule
+        0.123077 &        0.00e+00 \\ [5pt]
+        0.307692 &        0.00e+00 \\ [5pt]
+        0.584615 &        0.00e+00 \\ [5pt]
+        1.000000 &        0.00e+00 \\ [5pt]
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+    \label{tab:test_solution}
+\end{minipage}
+
 
 
 \subsection{Тесты на порядок аппроксимации}
@@ -694,7 +724,9 @@ p^s_3 = \log_2(E_3 / E_4) \approx 2.27486.
 p^s_{\text{avg}} = \frac{2.04032 + 2.07239 + 2.27486}{3} = 2.12920.
 \]
 
-Порядок приближается к 2, как и должно быть.
+Порядок приближается к теоретическому порядку сходимости -- к 2.
+
+
 
 \pagebreak
 
@@ -1546,10 +1578,45 @@ public:
         return sqrt(dotProduct(v, v));
     }
 
-    vector<double> solveLU(double tol);
-    vector<double> solveCGM(double tol, int max_iter = 10000);
-    vector<double> solveGMRES(double eps, int max_iter, int m);
-    vector<double> solveGMRES(double eps, int max_iter, int m, ILU0Preconditioner &M);
+    vector<double> solveCGM(double eps, int max_iter)
+    {
+        vector<double> r(n), p(n), Ap(n), res(n);
+        r = gm * res;
+        for (int i = 0; i < n; i++)
+            r[i] = f[i] - r[i];
+        p = r;
+        double r_old = dotProduct(r, r);
+        if (r_old == 0.0)
+            return res;
+
+        for (int iter = 0; iter < max_iter; iter++)
+        {
+            Ap = gm * p;
+            double denom = dotProduct(p, Ap);
+            if (fabs(denom) < 1e-30)
+            {
+                cout << "Warning: denominator too small in CG" << endl;
+                return res;
+            }
+            double alpha = r_old / denom;
+            for (int i = 0; i < n; i++)
+                res[i] += alpha * p[i];
+            for (int i = 0; i < n; i++)
+                r[i] -= alpha * Ap[i];
+            double r_new = dotProduct(r, r);
+            if (sqrt(r_new) < eps)
+            {
+                // cout << "CG converged in " << iter + 1 << " iterations" << endl;
+                return res;
+            }
+            double beta = r_new / r_old;
+            for (int i = 0; i < n; i++)
+                p[i] = r[i] + beta * p[i];
+            r_old = r_new;
+        }
+        cout << "CG did not converge after " << max_iter << " iterations" << endl;
+        return res;
+    }
 };
 \end{lstlisting}
 

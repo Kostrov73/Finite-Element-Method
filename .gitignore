@@ -70,3 +70,5 @@ bld/
 
 build/
 dist/
+
+*.minted

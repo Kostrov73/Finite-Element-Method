@@ -21,65 +21,47 @@
 \usepackage{wrapfig}
 \usepackage{caption}
 \usepackage{subcaption}
-\usepackage{minted}
+\usepackage[cache=false]{minted}
+\newcommand{\MintedPygmentize}{python -m pygments}
 
-\lstset{
-    language=C++,
-    basicstyle=\ttfamily\small,
-    keywordstyle=\color{blue},
-    commentstyle=\color{green!60!black},
-    stringstyle=\color{red},
-    backgroundcolor=\color{gray!10},
-    frame=single,
-    breaklines=true,
-    showstringspaces=false,
-    tabsize=4,
-    extendedchars=true,
-    inputencoding=utf8
+% Для цвета фона нужно подключить xcolor
+\usepackage{xcolor}
+
+
+% pdflatex -shell-escape test.tex
+
+\setminted{
+    linenos,                 % Нумерация строк
+    frame=single,            % Рамка вокруг кода
+    framesep=5mm,            % Отступ рамки от текста
+    breaklines=true,         % Перенос длинных строк
+    tabsize=4,               % Размер табуляции
+    fontsize=\small,         % Размер шрифта
+    bgcolor=lightgray!20,    % Цвет фона (требует xcolor)
 }
+
+
 
 \begin{document}
 
-\section{Пример кода}
+\section*{Пример кода на C++}
 
-\begin{minted}[linenos, frame=lines, bgcolor=LightGray]{python}
-def hello():
-    print("Hello, world!")
+Здесь представлена простая программа, выводящая "Hello, World!":
+
+\begin{minted}[style=monokai]{cpp}
+#include <iostream>
+
+int main() {
+    // Это комментарий
+    std::cout << "Hello, World!" << std::endl;
+    return 0;
+}
 \end{minted}
 
+\section*{Вставка из внешнего файла}
 
-\begin{lstlisting}[]
-#pragma once
-#include <iostream>
-#include <string>
-#include <fstream>
+Если у вас есть файл \texttt{main.cpp}, его можно вставить так:
 
-using namespace std;
-
-class Node
-{
-    int index;
-    vector<double> coordinate;
-
-public:
-    Node(int n_index, vector<double> coordinate) : index(n_index), coordinate(coordinate) {}
-
-    void print() const
-    {
-        cout << "Node " << index << ": (" << coordinate[0] << ", " << coordinate[1] << ", " << coordinate[2] << ")" << endl;
-    }
-    int get_index() const
-    {
-        return index;
-    }
-    vector<double> get_coordinate() const
-    {
-        return coordinate;
-    }
-
-
-    // Interesting comment
-};
-\end{lstlisting}
+\inputminted{cpp}{main.cpp}
 
 \end{document}

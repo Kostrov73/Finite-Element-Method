@@ -1,54 +1,46 @@
 \documentclass[a4paper]{article}
-\usepackage[utf8]{inputenc}
-\usepackage[T2A]{fontenc}
-\usepackage[english, russian]{babel}
-\usepackage{listings}
+
+% --- Обязательно для XeLaTeX ---
+\usepackage{fontspec}
+\setmainfont{CMU Serif}   % или Times New Roman, Arial, CMU Serif
+\setmonofont{Consolas}    % или Consolas, Courier New
+
+% --- Языки ---
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+
+% --- Остальные пакеты (как у вас) ---
 \usepackage{xcolor}
 \usepackage{geometry}
-\usepackage{amsfonts}
-\usepackage{amssymb}
-\usepackage{geometry}
-\usepackage{array}
-
-\usepackage{amsmath}    % основные математические команды
-\usepackage{amssymb}    % математические символы
-\usepackage{amsfonts}   % математические шрифты
-\usepackage{bm}         % жирные математические символы
-\usepackage{mathtools}  % расширения для amsmath
+\usepackage{amsmath, amssymb, amsfonts, bm, mathtools}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{floatrow}
 \usepackage{wrapfig}
 \usepackage{caption}
 \usepackage{subcaption}
+
+% --- minted ---
 \usepackage[cache=false]{minted}
-\newcommand{\MintedPygmentize}{python -m pygments}
-
-% Для цвета фона нужно подключить xcolor
-\usepackage{xcolor}
-
-
-% pdflatex -shell-escape test.tex
+\newcommand{\MintedPygmentize}{W:/Programs/texlive/2026/bin/windows/pygmentize.exe}
 
 \setminted{
-    linenos,                 % Нумерация строк
-    frame=single,            % Рамка вокруг кода
-    framesep=5mm,            % Отступ рамки от текста
-    breaklines=true,         % Перенос длинных строк
-    tabsize=4,               % Размер табуляции
-    fontsize=\small,         % Размер шрифта
-    bgcolor=lightgray!20,    % Цвет фона (требует xcolor)
+    linenos,
+    frame=single,
+    framesep=5mm,
+    breaklines=true,
+    tabsize=4,
+    fontsize=\small,
+    bgcolor=lightgray!20,
+    style=friendly
 }
 
-
-
 \begin{document}
-
 \section*{Пример кода на C++}
-
 Здесь представлена простая программа, выводящая "Hello, World!":
 
-\begin{minted}[style=monokai]{cpp}
+\begin{minted}{cpp}
 #include <iostream>
 
 int main() {
@@ -58,10 +50,11 @@ int main() {
 }
 \end{minted}
 
-\section*{Вставка из внешнего файла}
+% \section*{Вставка из внешнего файла}
 
-Если у вас есть файл \texttt{main.cpp}, его можно вставить так:
+% Если у вас есть файл \texttt{main.cpp}, его можно вставить так:
 
-\inputminted{cpp}{main.cpp}
+% \inputminted{cpp}{main.cpp}
+
 
 \end{document}

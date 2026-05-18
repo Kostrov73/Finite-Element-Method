@@ -1,8 +1,15 @@
 \documentclass[a4paper]{article}
-\usepackage[utf8]{inputenc}
-\usepackage[T2A]{fontenc}
-\usepackage[english, russian]{babel}
-\usepackage{listings}
+
+% --- Обязательно для XeLaTeX ---
+\usepackage{fontspec}
+\setmainfont{CMU Serif}   % или Times New Roman, Arial, CMU Serif
+\setmonofont{Consolas}    % или Consolas, Courier New
+
+% --- Языки ---
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+
 \usepackage{xcolor}
 \usepackage{geometry}
 \usepackage{amsfonts}
@@ -21,37 +28,22 @@
 \usepackage{wrapfig}
 \usepackage{caption}
 \usepackage{subcaption}
-\usepackage[cache=false]{minted}
-\newcommand{\MintedPygmentize}{python -m pygments}
 
-% Для цвета фона нужно подключить xcolor
-\usepackage{xcolor}
+
+% --- minted ---
+\usepackage[cache=false]{minted}
+\newcommand{\MintedPygmentize}{W:/Programs/texlive/2026/bin/windows/pygmentize.exe}
 
 \setminted{
-    linenos,                 % Нумерация строк
-    frame=single,            % Рамка вокруг кода
-    framesep=5mm,            % Отступ рамки от текста
-    breaklines=true,         % Перенос длинных строк
-    tabsize=4,               % Размер табуляции
-    fontsize=\normalsize,    % Размер шрифта
-    bgcolor=lightgray!20,    % Цвет фона (требует xcolor)
-}
-
-\lstset{
-    language=C++,
-    basicstyle=\ttfamily\small,
-    keywordstyle=\color{blue},
-    commentstyle=\color{green!60!black},
-    stringstyle=\color{red},
-    backgroundcolor=\color{gray!10},
+    linenos,
     frame=single,
+    framesep=5mm,
     breaklines=true,
-    showstringspaces=false,
     tabsize=4,
-    extendedchars=true,
-    inputencoding=utf8
+    fontsize=\small,
+    bgcolor=lightgray!20,
+    style=friendly
 }
-
 
 
 \geometry{left=2cm, right=2cm, top=2cm, bottom=2cm}
@@ -636,7 +628,7 @@ p_{\text{avg}} = \frac{1}{N-1} \sum_{k=1}^{N-1} p_k
 Функция: $u = \sin(\pi t), t \in [0, 1]$.\\
 Ошибка берется в момент времени $t=1:$
 
-\begin{table}[h]
+\begin{table}[ht]
 \centering
 \begin{tabular}{|c|c|}
 \hline
@@ -711,7 +703,7 @@ p^t_{\text{avg}} = \frac{2.28693 + 2.01731 + 2.00414}{3} = 2.10280,
 Функция: $u = \sin(\pi x) + \sin(\pi y) + \sin(\pi z), \ x, y, z \in [0, 1]$\\
 Ошибка L2 берется в момент времени $t=1:$
 
-\begin{table}[H]
+\begin{table}[ht]
 \begin{tabular}{|c|c|}
 \hline
  Количество узлов & L2 погрешность  \\[3pt] \hline
@@ -759,7 +751,7 @@ p^s_{\text{avg}} = \frac{2.04032 + 2.07239 + 2.27486}{3} = 2.12920.
 
 
 \subsection{area\_function.cpp}
-\inputminted{cpp}{../../program/area_function.cpp}
+\inputminted{cpp}{../../program/area_functions.cpp}
 
 
 \subsection{special\_matrix.cpp}

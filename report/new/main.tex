@@ -28,6 +28,7 @@
 \usepackage{wrapfig}
 \usepackage{caption}
 \usepackage{subcaption}
+\usepackage{pdfpages}
 
 
 % --- minted ---
@@ -51,52 +52,53 @@
 \begin{document}
 
 \newcommand{\grad}{\operatorname{grad}}
+\includepdf[]{Titutu.pdf}
 
 
-\begin{titlepage}
-    \centering
+% \begin{titlepage}
+%     \centering
     
     
-    {\normalsize
-    Федеральное государственное бюджетное образовательное \\
-    учреждение высшего образования \\
-    \vspace{0.2cm}
-    «НОВОСИБИРСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»
-    }
+%     {\normalsize
+%     Федеральное государственное бюджетное образовательное \\
+%     учреждение высшего образования \\
+%     \vspace{0.2cm}
+%     «НОВОСИБИРСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»
+%     }
     
-    \vspace{8.5cm}
+%     \vspace{8.5cm}
     
-    {\normalsize \bfseries Кафедра прикладной математики}
+%     {\normalsize \bfseries Кафедра прикладной математики}
     
-    \vspace{0.3cm}
+%     \vspace{0.3cm}
     
-    \vspace{1.5cm}
+%     \vspace{1.5cm}
     
-    {\Large \bfseries КУРСОВОЙ ПРОЕКТ}
+%     {\Large \bfseries КУРСОВОЙ ПРОЕКТ}
     
-    \vspace{0.3cm}
+%     \vspace{0.3cm}
     
-    {\normalsize по курсу}
+%     {\normalsize по курсу}
     
-    \vspace{0.3cm}
+%     \vspace{0.3cm}
     
-    {\Large \bfseries «Численные методы»}
+%     {\Large \bfseries «Численные методы»}
     
-    \vspace{2cm}
+%     \vspace{2cm}
     
-    \hspace*{0.5\textwidth}
-    \begin{tabular}{>{\bfseries}ll}
-    Группа: & ПМ-32 \\
-    & \\
-    Студент: & Кострикин Андрей Вячеславович \\
-    \end{tabular}
+%     \hspace*{0.5\textwidth}
+%     \begin{tabular}{>{\bfseries}ll}
+%     Группа: & ПМ-32 \\
+%     & \\
+%     Студент: & Кострикин Андрей Вячеславович \\
+%     \end{tabular}
     
     
-    \vfill
+%     \vfill
     
-    {\normalsize \bfseries Новосибирск \\ \the\year}
+%     {\normalsize \bfseries Новосибирск \\ \the\year}
     
-  \end{titlepage}
+%   \end{titlepage}
   
   
   
@@ -159,6 +161,10 @@ $\frac{\partial u}{\partial n} \bigg|_{S_i}$ --- значение на  $S_i$ п
 \]
 \[
 f^{k-1/2} \approx \frac12\bigl(f^{k-1}+f^{k}\bigr).
+\]  
+
+\[
+  u^k = u^{k-1} + \frac{\tau}{2} \bigl( g(t_{k-1}) + g(t_k) \bigr).
 \]
 Подстановка в исходное уравнение даёт:
 \[
@@ -186,7 +192,7 @@ f^{k-1/2} \approx \frac12\bigl(f^{k-1}+f^{k}\bigr).
 \subsection{Конечно-элементная аппроксимация}
 Аппроксимируем решение на каждом временном слое в виде разложения по базисным функциям $\psi_j$:
 \[
-u^{k}(x,y) \approx \sum_{j=1}^n q_j^{k} \psi_j(x,y), \qquad v = \psi_i.
+u^{k}(x,y,z,t) \approx \sum_{j=1}^n q_j^{k}(t) \psi_j(x,y,z), \qquad v = \psi_i.
 \]
 Введём стандартные матрицы и векторы:
 \[
@@ -201,6 +207,10 @@ b_i^{k} = \int_\Omega f^{k}\psi_i\,d\Omega + \int_{\partial\Omega} \beta u_\beta
 \[
 \frac{1}{\tau_k} M (q^{k}-q^{k-1}) + \frac12 G q^{k-1} + \frac12 G q^{k} + \frac12 M^{\partial} q^{k-1} + \frac12 M^{\partial} q^{k} = \frac12 (b^{k-1}+b^{k}).
 \]
+Для нахождения весов в любой момент времени внутри расчетной области:
+  \[
+  q_j(t) = q_j^{k-1} + \frac{t - t_{k-1}}{\tau_k} \left( q_j^k - q_j^{k-1} \right), \quad \tau_k = t_k - t_{k-1}.
+  \]
 
 \subsection{Матричная форма для вычислений}
 Сгруппируем неизвестные $q^{k}$ (слой $t_k$) в левой части, известные $q^{k-1}$ — в правой:

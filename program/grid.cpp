@@ -4,6 +4,7 @@
 #include <cmath>
 #include <vector>
 #include <iomanip>
+#include <random>
 
 #include "element.cpp"
 
@@ -106,6 +107,12 @@ public:
         int total_points = x_points * y_points * z_points;
         out << total_points << endl;
 
+        // Генератор случайных чисел (Mersenne Twister)
+        random_device rd;                     // аппаратный энтропийный источник
+        mt19937 gen(rd());   
+        uniform_real_distribution<double> real_dist(-0.1, 0.1);
+
+
         // Генерируем в порядке: сначала все x для фиксированных y и z
         for (int k = 0; k < z_points; k++)
         {
@@ -116,7 +123,8 @@ public:
                 for (int i = 0; i < x_points; i++)
                 {
                     double x = x_start + i * x_step;
-                    out << setprecision(15) << x << " " << y << " " << z << endl;
+                    // out << setprecision(15) << x << " " << y << " " << z << endl;
+                    out << setprecision(15) << x + real_dist(gen) * x_step << " " << y + real_dist(gen) * y_step << " " << z + real_dist(gen) * z_step << endl;
                 }
             }
         }
@@ -162,4 +170,31 @@ public:
         read_node("tests/my_grid.txt");
         read_elements("tests/elements.txt");
     }
+
+    // double computePoint(const vector<Node> all_nodes, vector<double> point) const
+    // {
+    //     for (int i = 0; i < elements.size(); i++)
+    //     {
+
+    //     }
+    //     vector<double> x_coord, y_coord, z_coord, coord(3);
+    //     // сделать передачу координат точек в функцию
+    //     for (auto node : all_nodes)
+    //     {
+    //         if (count(node_indices.begin(), node_indices.end(), node.get_index()) > 0)
+    //         { // поиск нужных узлов в общей сетке
+    //             coord = node.get_coordinate();
+    //             x_coord.push_back(coord[0]);
+    //             y_coord.push_back(coord[1]);
+    //             z_coord.push_back(coord[2]);
+    //         }
+    //     }
+
+    //     FiniteElementFunctions x;
+    //     FiniteElementFunctions y;
+    //     FiniteElementFunctions z;
+    //     x.set_coefficients(x_coord);
+    //     y.set_coefficients(y_coord);
+    //     z.set_coefficients(z_coord);
+    // }
 };

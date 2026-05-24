@@ -123,8 +123,8 @@ public:
                 for (int i = 0; i < x_points; i++)
                 {
                     double x = x_start + i * x_step;
-                    // out << setprecision(15) << x << " " << y << " " << z << endl;
-                    out << setprecision(15) << x + real_dist(gen) * x_step << " " << y + real_dist(gen) * y_step << " " << z + real_dist(gen) * z_step << endl;
+                    out << setprecision(15) << x << " " << y << " " << z << endl;
+                    // out << setprecision(15) << x + real_dist(gen) * x_step << " " << y + real_dist(gen) * y_step << " " << z + real_dist(gen) * z_step << endl;
                 }
             }
         }

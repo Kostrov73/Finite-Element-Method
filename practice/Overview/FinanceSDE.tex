@@ -1,7 +1,16 @@
 \documentclass[a4paper]{article}
-\usepackage[utf8]{inputenc}
-\usepackage[T2A]{fontenc}
-\usepackage[english, russian]{babel}
+
+% --- Обязательно для XeLaTeX ---
+\usepackage{fontspec}
+\setmainfont{CMU Serif}   % или Times New Roman, Arial
+\setmonofont{Consolas}    % или Consolas, Courier New
+
+% --- Языки ---
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+
+
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage{geometry}
@@ -18,6 +27,9 @@
 \usepackage{mathtools}  % расширения для amsmath
 \usepackage{graphicx}
 \usepackage{hyperref}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.12}            % Совместимость с версией 1.12
 
 % \usepackage{booktabs}
 % \usepackage{floatrow}
@@ -47,6 +59,11 @@
 % \end{titlepage}
 
 % \pagebreak
+
+\tableofcontents
+\newpage
+
+
 \section{Введение}
 
 \subsection{Акции и опционы: основные понятия}
@@ -55,7 +72,8 @@
 \textbf{Акция} — это ценная бумага, закрепляющая права её владельца (акционера) на получение части прибыли акционерного общества в виде дивидендов, на участие в управлении и на часть имущества, остающегося после его ликвидации. Цена акции постоянно меняется под влиянием спроса и предложения на рынке. Обозначим цену акции в момент времени \(t\) через \(S_t\).
 
 \subsection*{Опционы}
-\textbf{Опцион} — это контракт, дающий его покупателю право (но не обязанность) купить или продать базовый актив (например, акцию) по заранее оговорённой цене в определённый срок или до его наступления. Продавец опциона обязан исполнить контракт, если покупатель воспользуется своим правом.
+\textbf{Опцион} — это контракт, дающий его покупателю право (но не обязанность) купить или продать базовый актив (например, акцию) по заранее оговорённой цене в определённый срок или до его наступления. Продавец опциона обязан исполнить контракт, если покупатель воспользуется своим правом
+\cite{Hull2018}.
 
 Существуют два основных типа опционов:
 \begin{itemize}
@@ -77,7 +95,7 @@
 \end{itemize}
 
 \subsection{Выплаты по опционам (Payoff)}
-В момент исполнения стоимость опциона определяется его внутренней стоимостью (payoff):
+В момент исполнения стоимость опциона определяется его внутренней стоимостью (payoff) \cite{Shreve2004}:
 
 \begin{itemize}
     \item Для европейского колл-опциона:
@@ -93,12 +111,53 @@
     Исполнение выгодно, если \(S_T < K\).
 \end{itemize}
 
-\noindent\includegraphics[width=\linewidth]{p1.png}\\
+% \noindent\includegraphics[width=\linewidth]{p1.png}\\
+\begin{tikzpicture}[
+    declare function={
+        callPL(\x) = max(\x - 100, 0) - 10;
+    }
+]
 
+\begin{axis}[
+    height=10cm, width=14cm,
+    xlabel={Цена базового актива ($S_T$), руб.},
+    ylabel={Прибыль/Убыток, руб.},
+    xmin=70, xmax=150, ymin=-25, ymax=35,
+    axis lines=middle,
+    axis line style={-stealth, thick},
+    grid=major,
+    grid style={dashed, gray!30},
+    xtick={70,90,100,110,130,150},
+    ytick={-20,-10,0,10,20,30},
+    ticklabel style={font=\small},
+    legend style={at={(0.98,0.98)}, anchor=north east, draw=none, fill=white, font=\small},
+    clip=false,
+]
+
+\addplot[blue, thick, domain=70:150, samples=100] {callPL(x)};
+\addlegendentry{Покупка опциона \textit{колл}}
+
+
+\draw[dashed, gray!60] (axis cs:100,-25) -- (axis cs:100,35);
+
+\addplot[only marks, mark=*, mark size=3pt, black] coordinates {(110,0)};
+\node[anchor=south east, font=\small] at (axis cs:110, 0)
+    {Точка безубыточности 110 руб.};
+
+\addplot[only marks, mark=*, mark size=3pt, black] coordinates {(70,-10)};
+\draw[<-, thick, shorten <=3pt] (axis cs:70,-10) -- ++(2cm,-2cm)
+    node[anchor=north, font=\small, align=center]
+    {Максимальный убыток\\ (размер премии) = 10 руб.};
+
+\draw[<-, thick, shorten <=5pt] (axis cs:125,15) -- ++(1.5cm,0.5cm)
+    node[anchor=west, font=\small] {Прибыль};
+
+\end{axis}
+\end{tikzpicture}
 
 Покупатель опциона платит продавцу премию (цену опциона) в момент заключения контракта. Именно эту справедливую премию и позволяет рассчитать модель Блэка–Шоулза.
 \section{Появление модели Блэка-Шоулза}
-Модель Блэка-Шоулза (Black–Scholes) — это фундаментальная модель ценообразования европейских опционов. Она была предложена Фишером Блэком и Майроном Шоулзом в 1973 году. В основе модели лежит несколько ключевых предположений:
+Модель Блэка-Шоулза (Black–Scholes) — это фундаментальная модель ценообразования европейских опционов. Она была предложена Фишером Блэком и Майроном Шоулзом в 1973 году \cite{BlackScholes1973}. В основе модели лежит несколько ключевых предположений \cite{Shreve2004b}:
 
 \begin{itemize}
     \item Базовый актив (акция) не выплачивает дивидендов в течение срока жизни опциона.
@@ -163,13 +222,13 @@
 \begin{equation}
     \boxed{ \frac{\partial V}{\partial t} + r S \frac{\partial V}{\partial S} + \frac{1}{2} \sigma^2 S^2 \frac{\partial^2 V}{\partial S^2} - r V = 0 }.
 \end{equation}
-Это уравнение справедливо для любого производного инструмента, цена которого зависит от \(S\) и \(t\).
+Это уравнение справедливо для любого производного инструмента, цена которого зависит от \(S\) и \(t\) \cite{Shreve2004b}.
 
 
 
 \section{Связь между СДУ и УЧП}
 Связь СДУ и УЧП в модели БШ не является особым случаем.
-Каждому стохастическому дифференциальному уравнению, описывающему диффузионный процесс, можно сопоставить два фундаментальных уравнения в частных производных: прямое уравнение Колмогорова (уравнение Фоккера–Планка) и обратное уравнение Колмогорова. Эти уравнения играют ключевую роль в финансовой математике, физике и теории случайных процессов.
+Каждому стохастическому дифференциальному уравнению, описывающему диффузионный процесс, можно сопоставить два фундаментальных уравнения в частных производных: прямое уравнение Колмогорова (уравнение Фоккера–Планка) и обратное уравнение Колмогорова \cite{Shreve2004b}. Эти уравнения играют ключевую роль в финансовой математике, физике и теории случайных процессов.
 
 \subsection*{Общий вид СДУ}
 Рассмотрим одномерный процесс Ито, удовлетворяющий СДУ:
@@ -214,7 +273,7 @@ u(x,t) = \mathbb{E}\bigl[f(X_T) \mid X_t = x\bigr],
 
 \subsection{Модель Хестона (стохастическая волатильность)}
 
-В модели Хестона волатильность сама является случайным процессом. Это приводит к двумерному УЧП для цены опциона \( V(S, v, t) \), где \( v \) — дисперсия.
+В модели Хестона волатильность сама является случайным процессом. Это приводит к двумерному УЧП для цены опциона \( V(S, v, t) \), где \( v \) — дисперсия \cite{Heston1993}.
 
 \textbf{Стохастические дифференциальные уравнения:}
 \[
@@ -233,7 +292,7 @@ dv = \kappa (\theta - v) dt + \sigma \sqrt{v} dW_2,
 
 \subsection{Модель Мертона с прыжками (Jump-Diffusion)}
 
-Модель Мертона добавляет к непрерывной диффузии возможность скачкообразного изменения цены актива. Это приводит к интегро-дифференциальному уравнению (PIDE).
+Модель Мертона добавляет к непрерывной диффузии возможность скачкообразного изменения цены актива. Это приводит к интегро-дифференциальному уравнению (PIDE) \cite{Merton1976}.
 
 \textbf{Стохастический процесс:}
 \[
@@ -261,7 +320,7 @@ dv = \kappa (\theta - v) dt + \sigma \sqrt{v} dW_2,
 
 Для облигаций и процентных деривативов краткосрочная ставка \( r \) моделируется случайным процессом. УЧП выводится для цены бескупонной облигации \( P(r, t) \).
 
-\textbf{Модель Васичека:}
+\textbf{Модель Васичека \cite{Hull2018}:}
 \[
 dr = a(b - r)dt + \sigma dW.
 \]
@@ -270,7 +329,7 @@ dr = a(b - r)dt + \sigma dW.
 \frac{\partial P}{\partial t} + a(b - r) \frac{\partial P}{\partial r} + \frac{1}{2} \sigma^2 \frac{\partial^2 P}{\partial r^2} - rP = 0.
 \]
 
-\textbf{Модель CIR (Cox-Ingersoll-Ross):}
+\textbf{Модель CIR (Cox-Ingersoll-Ross) \cite{Hull2018}:}
 \[
 dr = a(b - r)dt + \sigma \sqrt{r} dW.
 \]
@@ -304,7 +363,7 @@ p(x,t) = T(t) X(x),
 \subsubsection*{Сведение к уравнению теплопроводности}
 Классический приём для модели Блэка–Шоулза — замена переменных, переводящая его в уравнение теплопроводности. После этого решение записывается через интеграл Пуассона, что даёт известную формулу Блэка–Шоулза.
 
-Формула Блэка-Шоулза для европейского колл-опциона:
+Формула Блэка-Шоулза для европейского колл-опциона \cite{BlackScholes1973}:
 \begin{equation}
 C(S,t) = S \Phi(d_1) - K e^{-r(T-t)} \Phi(d_2),
 \end{equation}
@@ -338,7 +397,7 @@ $\Phi(\cdot)$ & функция стандартного нормального �
 \begin{itemize}
     \item \textbf{Явные схемы:} просты в реализации, но условно устойчивы (требуют малого шага по времени).
     \item \textbf{Неявные схемы:} безусловно устойчивы, но требуют решения системы линейных уравнений на каждом шаге.
-    \item \textbf{Схема Кранка–Николсона:} комбинация явного и неявного методов, обеспечивает второй порядок аппроксимации по времени и пространству, часто используется в финансах.
+    \item \textbf{Схема Кранка–Николсона:} комбинация явного и неявного методов, обеспечивает второй порядок аппроксимации по времени и пространству, часто используется в финансах \cite{Hull2018}.
 \end{itemize}
 
 Для многомерных задач (модель Хестона, модель с двумя факторами) применяют:
@@ -365,7 +424,7 @@ $\Phi(\cdot)$ & функция стандартного нормального �
 \subsubsection*{Метод Монте-Карло для УЧП}
 Хотя метод Монте-Карло обычно ассоциируется с прямым моделированием СДУ, он также может быть использован для решения УЧП через вероятностное представление (формула Фейнмана–Каца). Для обратного уравнения Колмогорова решение \(u(x,t) = \mathbb{E}[f(X_T) \mid X_t = x]\) вычисляется путём усреднения по большому числу траекторий, сгенерированных из СДУ.
 
-Формула Фейнмана–Каца (вероятностное представление решения параболического УЧП):
+Формула Фейнмана–Каца (вероятностное представление решения параболического УЧП) \cite{Shreve2004b}:
 \[
 u(x,t) = \mathbb{E}\left[ e^{-\int_t^T V(X_s, s) ds} f(X_T) \;\Big|\; X_t = x \right],
 \]
@@ -403,7 +462,7 @@ PINN & зависит от сети & средняя (обучение) & выс
 
 \subsection*{Выбор метода на практике}
 \begin{itemize}
-    \item Для одномерных задач (стандартные опционы) — метод конечных разностей (схема Кранка–Николсона).
+    \item Для одномерных задач (стандартные опционы) — метод конечных разностей (схема Кранка–Николсона) \cite{Hull2018}.
     \item Для двумерных задач (модель Хестона) — ADI или расщепление.
     \item Для очень многомерных (>3) или экзотических условий — метод Монте-Карло.
     \item Для исследовательских целей и сложных граничных условий — конечные элементы или PINN.
@@ -414,34 +473,23 @@ PINN & зависит от сети & средняя (обучение) & выс
 \begin{thebibliography}{99}
 
 \bibitem{Shreve2004}
-Шрив~С.~Э. \textit{Stochastic Calculus for Finance~I: The Binomial Asset Pricing
-Model} / С.~Э.~Шрив. — New York : Springer, 2004. — (Springer Finance). — ISBN
-978-0-387-40100-3.
+Shreve S. E. Stochastic Calculus for Finance~I: The Binomial Asset Pricing Model / S. E. Shreve. — New York : Springer, 2004. — 187 p. — (Springer Finance). — ISBN 978-0-387-40100-3. — Text : direct.
 
 \bibitem{Shreve2004b}
-Шрив~С.~Э. \textit{Stochastic Calculus for Finance~II: Continuous-Time Models} /
-С.~Э.~Шрив. — New York : Springer, 2004. — (Springer Finance). — ISBN
-978-0-387-40101-0.
+Shreve S. E. Stochastic Calculus for Finance~II: Continuous-Time Models / S. E. Shreve. — New York : Springer, 2004. — 556 p. — (Springer Finance). — ISBN 978-0-387-40101-0. — Text : direct.
 
 \bibitem{Hull2018}
-Халл~Дж.~К. \textit{Options, Futures, and Other Derivatives} / Дж.~К.~Халл. —
-9th global ed. — Harlow, England : Pearson, 2018. — ISBN 978-1-292-21292-0.
+Халл Д. К. Опционы, фьючерсы и другие производные финансовые инструменты : пер. с англ. / Д. К. Халл. — 8-е изд. — Москва ; Санкт-Петербург : Диалектика, 2021 [т. е. 2020]. — 1070 с. — ISBN 978-5-907144-35-4. — Текст : непосредственный.
 
 \bibitem{BlackScholes1973}
-Блэк~Ф. \textit{The Pricing of Options and Corporate Liabilities} / Ф.~Блэк,
-М.~Шоулз // Journal of Political Economy. — 1973. — Vol.~81, no.~3. — P.~637–654.
+Black F., Scholes M. The Pricing of Options and Corporate Liabilities / F. Black, M. Scholes. — Text : direct // Journal of Political Economy. — 1973. — Vol. 81, no. 3. — P. 637–654.
 
 \bibitem{Heston1993}
-Хестон~С.~Л. \textit{A Closed-Form Solution for Options with Stochastic
-Volatility with Applications to Bond and Currency Options} / С.~Л.~Хестон //
-Review of Financial Studies. — 1993. — Vol.~6, no.~2. — P.~327–343.
+Heston S. L. A Closed-Form Solution for Options with Stochastic Volatility with Applications to Bond and Currency Options / S. L. Heston. — Text : direct // Review of Financial Studies. — 1993. — Vol. 6, no. 2. — P. 327–343.
 
 \bibitem{Merton1976}
-Мертон~Р.~К. \textit{Option Pricing When Underlying Stock Returns Are
-Discontinuous} / Р.~К.~Мертон // Journal of Financial Economics. — 1976. —
-Vol.~3, no.~1-2. — P.~125–144.
+Merton R. C. Option Pricing When Underlying Stock Returns Are Discontinuous / R. C. Merton. — Text : direct // Journal of Financial Economics. — 1976. — Vol. 3, no. 1-2. — P. 125–144.
 
 \end{thebibliography}
-
 
 \end{document}

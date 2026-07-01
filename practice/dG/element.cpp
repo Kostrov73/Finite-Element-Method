@@ -22,7 +22,7 @@ class Element
 public:
     Element() : index(-1), node_indices(2, -1), area(-1), functions(LegandreElementFunctions(1)) {}
 
-    // Конструктор принимает индекс, номер области, и 2 числа -- номера узлов
+    // Конструктор принимает индекс, номер области, и 2 числа - номера узлов
     Element(int idx, int area, int n1, int n2)
         : index(idx), area(area), node_indices({n1, n2}), functions(LegandreElementFunctions(1)) {}
 
@@ -34,7 +34,7 @@ public:
     Element(vector<int> nodes)
         : node_indices(nodes), functions(LegandreElementFunctions(1)) {}
 
-    // Конструктор принимает индекс, номер области, порядок базисных функций и 2 числа -- номера узлов
+    // Конструктор принимает индекс, номер области, порядок базисных функций и 2 числа - номера узлов
     Element(int idx, int area, int p, int n1, int n2)
         : index(idx), area(area), node_indices({n1, n2}), functions(LegandreElementFunctions(p)) {}
 
@@ -55,7 +55,7 @@ public:
             if (i < node_indices.size() - 1)
                 cout << ", ";
         }
-        cout << "]" << endl;
+        cout << "] w/ " << functions.order() << " function order" << endl;
     }
 
     vector<int> get_node_indeces() const

@@ -49,12 +49,12 @@ public:
             throw runtime_error("Не удалось открыть файл: " + filename);
 
         int n;
-        int node1, node2, area;
+        int node1, node2, area, p;
         in >> n;
         for (int i = 0; i < n; i++)
         {
-            in >> node1 >> node2 >> area;
-            elements.emplace_back(i, area, vector<int>{node1, node2});
+            in >> node1 >> node2 >> area >> p;
+            elements.emplace_back(i, area, p, vector<int>{node1, node2});
         }
     }
     const Element &get_element(int i) const
@@ -114,7 +114,7 @@ public:
         }
     }
 
-    void generate_elements_grid(const string &filename, int x_points)
+    void generate_elements_grid(const string &filename, int x_points, int p = 1)
     {
         ofstream out(filename);
         if (!out.is_open())
@@ -126,17 +126,18 @@ public:
 
         for (int i = 0; i < x_points - 1; i++)
         {
-            out << i << " " << i + 1 << " " << 1.0 << endl;
+            out << i << " " << i + 1 << " " << 1.0  << " " << p << endl;
         }
     }
 
-    void refill(double x_start, double x_end, int x_points)
+    // Функция принимает точку начала, конца, количество точек, порядок функции (опционально, по умолчанию - 1)
+    void refill(double x_start, double x_end, int x_points, int p = 1)
     {
         n = x_points;
 
         generate_grid("tests/my_grid.txt",
                       x_start, x_end, x_points);
-        generate_elements_grid("tests/elements.txt", x_points);
+        generate_elements_grid("tests/elements.txt", x_points, p);
         
         nodes.clear();
         elements.clear();

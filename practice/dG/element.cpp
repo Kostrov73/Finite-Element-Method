@@ -8,7 +8,7 @@
 #include "node.cpp"
 #include "matrix.cpp"
 // #include "finite_functions.cpp"
-#include "finite_Legandre_functions.cpp"
+#include "finite_Lagrange_functions.cpp"
 
 using namespace std;
 
@@ -17,34 +17,35 @@ class Element
     int index;
     int area;
     vector<int> node_indices;
-    LegandreElementFunctions functions;
+    vector<int> global_dof;
+    LagrangeElementFunctions functions;
 
 public:
-    Element() : index(-1), node_indices(2, -1), area(-1), functions(LegandreElementFunctions(1)) {}
+    Element() : index(-1), node_indices(2, -1), area(-1), functions(LagrangeElementFunctions(1)) {}
 
     // Конструктор принимает индекс, номер области, и 2 числа - номера узлов
     Element(int idx, int area, int n1, int n2)
-        : index(idx), area(area), node_indices({n1, n2}), functions(LegandreElementFunctions(1)) {}
+        : index(idx), area(area), node_indices({n1, n2}), functions(LagrangeElementFunctions(1)) {}
 
     // Конструктор принимает индекс, номер области, и список номеров узлов
     Element(int idx, int area, vector<int> nodes)
-        : index(idx), area(area), node_indices(nodes), functions(LegandreElementFunctions(1)) {}
+        : index(idx), area(area), node_indices(nodes), functions(LagrangeElementFunctions(1)) {}
 
     // Конструктор принимает список номеров узлов
     Element(vector<int> nodes)
-        : node_indices(nodes), functions(LegandreElementFunctions(1)) {}
+        : node_indices(nodes), functions(LagrangeElementFunctions(1)) {}
 
     // Конструктор принимает индекс, номер области, порядок базисных функций и 2 числа - номера узлов
     Element(int idx, int area, int p, int n1, int n2)
-        : index(idx), area(area), node_indices({n1, n2}), functions(LegandreElementFunctions(p)) {}
+        : index(idx), area(area), node_indices({n1, n2}), functions(LagrangeElementFunctions(p)) {}
 
     // Конструктор принимает индекс, номер области, порядок базисных функций и список номеров узлов
     Element(int idx, int area, int p, vector<int> nodes)
-        : index(idx), area(area), node_indices(nodes), functions(LegandreElementFunctions(p)) {}
+        : index(idx), area(area), node_indices(nodes), functions(LagrangeElementFunctions(p)) {}
 
     // Конструктор принимает список номеров узлов, порядок базисных функций
     Element(int p, vector<int> nodes)
-        : node_indices(nodes), functions(LegandreElementFunctions(p)) {}
+        : node_indices(nodes), functions(LagrangeElementFunctions(p)) {}
 
     void print() const
     {
@@ -83,6 +84,12 @@ public:
     {
         return area;
     }
+
+    int get_order() const { return functions.order(); }
+
+    void set_global_dof(vector<int> indeces) { global_dof = indeces; }
+
+    vector<int> get_global_dof() const { return global_dof; }
 
     double computeJacobi(const vector<Node> all_nodes) const
     {

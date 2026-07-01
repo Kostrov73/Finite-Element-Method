@@ -4,6 +4,7 @@
 #include <cmath>
 #include <vector>
 #include <iomanip>
+#include <numeric>
 
 #include "element.cpp"
 
@@ -50,11 +51,19 @@ public:
 
         int n;
         int node1, node2, area, p;
+        vector<int> temp_dof;
+        int last_dof_index = 0;
         in >> n;
         for (int i = 0; i < n; i++)
         {
             in >> node1 >> node2 >> area >> p;
+
+            temp_dof.resize(p + 1);
+            iota(temp_dof.begin(), temp_dof.end(), last_dof_index);
             elements.emplace_back(i, area, p, vector<int>{node1, node2});
+            elements[i].set_global_dof(temp_dof);
+
+            last_dof_index = temp_dof.back();
         }
     }
     const Element &get_element(int i) const
@@ -126,7 +135,7 @@ public:
 
         for (int i = 0; i < x_points - 1; i++)
         {
-            out << i << " " << i + 1 << " " << 1.0  << " " << p << endl;
+            out << i << " " << i + 1 << " " << 1.0 << " " << p << endl;
         }
     }
 
@@ -138,7 +147,7 @@ public:
         generate_grid("tests/my_grid.txt",
                       x_start, x_end, x_points);
         generate_elements_grid("tests/elements.txt", x_points, p);
-        
+
         nodes.clear();
         elements.clear();
         read_node("tests/my_grid.txt");

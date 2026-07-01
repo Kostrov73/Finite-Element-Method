@@ -12,9 +12,11 @@ double true_function(double x, double t)
     return x * t;
 }
 
-vector<double> u_0(const Grid& grid, double t0) {
+vector<double> u_0(const Grid &grid, double t0)
+{
     vector<double> u0(grid.n);
-    for (int i = 0; i < grid.n; ++i) {
+    for (int i = 0; i < grid.n; ++i)
+    {
         u0[i] = true_function(grid.nodes[i].get_coordinate(), t0);
     }
     return u0;
@@ -51,6 +53,11 @@ double sigma(int i, double t)
     default:
         return 7.0;
     }
+}
+
+double v(double x)
+{
+    return x;
 }
 
 double g(int idx, double x, double t)

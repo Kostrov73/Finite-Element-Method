@@ -6,59 +6,57 @@
 
 using namespace std;
 
-class LegandreBasis
+class LagrangeBasis
 {
-    unsigned int p; // порядок функции Лагранжа
+    int p_;
+    int local_index_;
+    int global_index_;
 
 public:
-    LegandreBasis() {}
-
-    LegandreBasis(unsigned int p, int global_number)
-        : p(p) {}
-
-    virtual ~LegandreBasis() = default;
-
-    explicit LegandreBasis(int p) : p(p)
+    LagrangeBasis(int p, int local_index) : p_(p), local_index_(local_index), global_index_(-1)
     {
-        if (p < 1)
-            throw std::invalid_argument("Order must be at least 1");
+        if (p < 1 || local_index < 0 || local_index > p)
+            throw std::invalid_argument("Invalid p or local_index");
     }
 
-    double value(int i, double x) const
+    double value(double x) const
     {
+        double xi = static_cast<double>(local_index_) / p_;
         double result = 1.0;
-        double xi = (double)i / p;
-        for (int j = 0; j <= p; ++j)
+        for (int j = 0; j <= p_; ++j)
         {
-            if (j == i)
+            if (j == local_index_)
                 continue;
-            double xj = (double)j / p;
+            double xj = static_cast<double>(j) / p_;
             result *= (x - xj) / (xi - xj);
         }
         return result;
     }
 
-    double derivative(int i, double x) const
+    double derivative(double x) const
     {
-        double Li = value(i, x);
+        double Li = value(x);
         double sum = 0.0;
-        for (int j = 0; j <= p; ++j)
+        for (int j = 0; j <= p_; ++j)
         {
-            if (j == i)
+            if (j == local_index_)
                 continue;
-            double xj = (double)j / p;
+            double xj = static_cast<double>(j) / p_;
             sum += 1.0 / (x - xj);
         }
         return Li * sum;
     }
 
-    int order() const { return p; }
+    void set_global_index(int gi) { global_index_ = gi; }
+    int global_index() const { return global_index_; }
+    int local_index() const { return local_index_; }
+    int order() const { return p_; }
 };
 
 class FiniteElementSpace
 {
 protected:
-    std::vector<std::shared_ptr<LegandreBasis>> functions; // общие для всех функций одного типа
+    std::vector<std::shared_ptr<LagrangeBasis>> functions; // общие для всех функций одного типа
     std::vector<double> coefficients;                      // коэффициенты при каждой функции
     int p;                                                 // порядок (общий для всех функций в этом наборе)
 
@@ -66,7 +64,7 @@ public:
     explicit FiniteElementSpace(int p) : p(p) {}
 
     // Добавить базисную функцию (обычно вызывается в конструкторе наследника)
-    void add_basis_function(std::shared_ptr<LegandreBasis> func, double coeff = 1.0)
+    void add_basis_function(std::shared_ptr<LagrangeBasis> func, double coeff = 1.0)
     {
         functions.push_back(func);
         coefficients.push_back(coeff);
@@ -77,7 +75,7 @@ public:
     {
         if (i < 0 || i >= static_cast<int>(functions.size()))
             throw std::out_of_range("Index out of range");
-        return functions[i]->value(i, x); // i-я функция (индекс совпадает с номером узла)
+        return functions[i]->value(x);
     }
 
     // Производная i-й функции в точке
@@ -85,7 +83,7 @@ public:
     {
         if (i < 0 || i >= static_cast<int>(functions.size()))
             throw std::out_of_range("Index out of range");
-        return functions[i]->derivative(i, x);
+        return functions[i]->derivative(x);
     }
 
     // Комбинированное значение (сумма coeff_i * value_i)
@@ -94,7 +92,7 @@ public:
         double result = 0.0;
         for (size_t i = 0; i < functions.size(); ++i)
         {
-            result += coefficients[i] * functions[i]->value(static_cast<int>(i), x);
+            result += coefficients[i] * functions[i]->value(x);
         }
         return result;
     }
@@ -107,22 +105,38 @@ public:
         coefficients = coeffs;
     }
 
+    void set_global_indeces(const std::vector<int> &indexes)
+    {
+        if (indexes.size() != functions.size())
+            throw std::invalid_argument("Size mismatch");
+        for (size_t i = 0; i < functions.size(); ++i)
+            functions[i]->set_global_index(indexes[i]);
+    }
+
+    int num_functions() const { return functions.size(); }
+
+    vector<int> get_global_indeces()
+    {
+        vector<int> indeces;
+        for (int i = 0; i < functions.size(); i++)
+        {
+            indeces.push_back(functions[i]->global_index());
+        }
+        return indeces;
+    }
+
     // Получить порядок
     int order() const { return p; }
 };
 
-class LegandreElementFunctions : public FiniteElementSpace
+class LagrangeElementFunctions : public FiniteElementSpace
 {
 public:
-    // Конструктор принимает порядок p (>=1)
-    explicit LegandreElementFunctions(int p) : FiniteElementSpace(p)
+    explicit LagrangeElementFunctions(int p) : FiniteElementSpace(p)
     {
-        if (p < 1)
-            throw std::invalid_argument("Order must be >= 1");
-        auto basis = std::make_shared<LegandreBasis>(p);
-        // Добавляем (p+1) функций с начальными коэффициентами 1.0
         for (int i = 0; i <= p; ++i)
         {
+            auto basis = std::make_shared<LagrangeBasis>(p, i);
             add_basis_function(basis, 1.0);
         }
     }
@@ -147,15 +161,15 @@ public:
 
 // int main()
 // {
-//     LegandreElementFunctions linear(1);
-//     LegandreElementFunctions quadratic(2);
-//     LegandreElementFunctions cubic(3);
+//     LagrangeElementFunctions linear(1);
+//     LagrangeElementFunctions quadratic(2);
+//     LagrangeElementFunctions cubic(3);
 //     // cout << linear.value(0, 1/3) << endl;
+//     quadratic.set_global_indeces({1, 3, 4});
+//     vector<int> indeces = quadratic.get_global_indeces();
+//     for (int i = 0; i < quadratic.order() + 1; i++)
+//         cout << indeces[i] << endl;
 //     // cout << quadratic.value(0, 1/3) << endl;
-//     cout << cubic.value(3, 0.0) << endl;
-//     cout << cubic.value(3, 1.0 / 3.0) << endl;
-//     cout << cubic.value(3, 2.0 / 3.0) << endl;
-//     cout << cubic.value(3, 1.0) << endl;
 
 //     return 0;
 // }

@@ -4,6 +4,7 @@
 #include <vector>
 #include <set>
 #include <fstream>
+#include <algorithm>
 
 using namespace std;
 
@@ -163,6 +164,26 @@ public:
         }
         return *this;
     }
+
+    Matrix &zero()
+    {
+        for (auto &row : data)
+        {
+            std::fill(row.begin(), row.end(), 0.0);
+        }
+        return *this;
+    }
+    Matrix &resize(int newRows, int newCols)
+    {
+        // Изменяем количество строк
+        data.resize(newRows);
+        // Для каждой строки изменяем количество столбцов, новые элементы заполняем 0.0
+        for (auto &row : data)
+        {
+            row.resize(newCols, 0.0);
+        }
+        return *this;
+    }
 };
 
 class SparseMatrix
@@ -178,7 +199,8 @@ public:
     SparseMatrix() : n(0) {}
 
     // Constructor with size
-    SparseMatrix(int size) : n(size) {
+    SparseMatrix(int size) : n(size)
+    {
         row_ptr.resize(n + 1, 0);
     }
 
@@ -186,9 +208,10 @@ public:
     SparseMatrix(const SparseMatrix &other)
         : n(other.n), values(other.values), col_indices(other.col_indices), row_ptr(other.row_ptr) {}
 
-    SparseMatrix& operator=(const SparseMatrix &other)
+    SparseMatrix &operator=(const SparseMatrix &other)
     {
-        if (this != &other) {
+        if (this != &other)
+        {
             n = other.n;
             values = other.values;
             col_indices = other.col_indices;
@@ -305,23 +328,28 @@ public:
         if (i < 0 || i >= n || j < 0 || j >= n)
             throw out_of_range("Matrix indices out of range");
 
-        if (value == 0.0) return; // Ничего не делаем, если добавляем ноль
+        if (value == 0.0)
+            return; // Ничего не делаем, если добавляем ноль
 
         int pos = row_ptr[i];
         while (pos < row_ptr[i + 1] && col_indices[pos] < j)
             ++pos;
 
-        if (pos < row_ptr[i + 1] && col_indices[pos] == j) {
+        if (pos < row_ptr[i + 1] && col_indices[pos] == j)
+        {
             // Элемент уже существует, добавляем к нему новое значение
             values[pos] += value;
             // Если результат - ноль, можно удалить элемент (по желанию)
-            if (values[pos] == 0.0) {
+            if (values[pos] == 0.0)
+            {
                 values.erase(values.begin() + pos);
                 col_indices.erase(col_indices.begin() + pos);
                 for (int k = i + 1; k <= n; ++k)
                     --row_ptr[k];
             }
-        } else {
+        }
+        else
+        {
             // Элемент не существует, вставляем новый
             values.insert(values.begin() + pos, value);
             col_indices.insert(col_indices.begin() + pos, j);
@@ -354,8 +382,10 @@ public:
         SparseMatrix result(*this); // Start with a copy of this matrix
 
         // Add all elements from the other matrix
-        for (int i = 0; i < n; ++i) {
-            for (int j = other.row_ptr[i]; j < other.row_ptr[i + 1]; ++j) {
+        for (int i = 0; i < n; ++i)
+        {
+            for (int j = other.row_ptr[i]; j < other.row_ptr[i + 1]; ++j)
+            {
                 int col = other.col_indices[j];
                 result.add_to(i, col, other.values[j]);
             }
@@ -373,8 +403,10 @@ public:
         SparseMatrix result(*this); // Start with a copy of this matrix
 
         // Subtract all elements from the other matrix
-        for (int i = 0; i < n; ++i) {
-            for (int j = other.row_ptr[i]; j < other.row_ptr[i + 1]; ++j) {
+        for (int i = 0; i < n; ++i)
+        {
+            for (int j = other.row_ptr[i]; j < other.row_ptr[i + 1]; ++j)
+            {
                 int col = other.col_indices[j];
                 result.add_to(i, col, -other.values[j]); // Subtract by adding negative value
             }
@@ -389,7 +421,8 @@ public:
         SparseMatrix result(*this); // Start with a copy of this matrix
 
         // Multiply all values by the scalar
-        for (size_t i = 0; i < result.values.size(); ++i) {
+        for (size_t i = 0; i < result.values.size(); ++i)
+        {
             result.values[i] *= scalar;
         }
 
@@ -397,7 +430,8 @@ public:
     }
 
     // Friend function for scalar multiplication (scalar * matrix)
-    friend SparseMatrix operator*(double scalar, const SparseMatrix &matrix) {
+    friend SparseMatrix operator*(double scalar, const SparseMatrix &matrix)
+    {
         return matrix * scalar;
     }
 

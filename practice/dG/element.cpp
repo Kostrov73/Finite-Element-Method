@@ -3,10 +3,12 @@
 #include <vector>
 #include <bits/stdc++.h>
 #include <cstdlib>
+#include <algorithm>
 
 #include "node.cpp"
 #include "matrix.cpp"
-#include "finite_functions.cpp"
+// #include "finite_functions.cpp"
+#include "finite_Legandre_functions.cpp"
 
 using namespace std;
 
@@ -15,25 +17,34 @@ class Element
     int index;
     int area;
     vector<int> node_indices;
-    FiniteElementFunctions functions;
+    LegandreElementFunctions functions;
 
 public:
-    Element() : index(-1), node_indices(2, -1), area(-1) {}
+    Element() : index(-1), node_indices(2, -1), area(-1), functions(LegandreElementFunctions(1)) {}
 
+    // Конструктор принимает индекс, номер области, и 2 числа -- номера узлов
     Element(int idx, int area, int n1, int n2)
-        : index(idx), area(area), node_indices({n1, n2})
-    {
-        functions.set_global_numbers({n1, n2});
-    }
+        : index(idx), area(area), node_indices({n1, n2}), functions(LegandreElementFunctions(1)) {}
 
-    Element(int idx, int area, vector<int> n1)
-        : index(idx), area(area), node_indices(n1)
-    {
-        functions.set_global_numbers(n1);
-    }
+    // Конструктор принимает индекс, номер области, и список номеров узлов
+    Element(int idx, int area, vector<int> nodes)
+        : index(idx), area(area), node_indices(nodes), functions(LegandreElementFunctions(1)) {}
 
-    Element(vector<int> n1)
-        : node_indices(n1) {}
+    // Конструктор принимает список номеров узлов
+    Element(vector<int> nodes)
+        : node_indices(nodes), functions(LegandreElementFunctions(1)) {}
+
+    // Конструктор принимает индекс, номер области, порядок базисных функций и 2 числа -- номера узлов
+    Element(int idx, int area, int p, int n1, int n2)
+        : index(idx), area(area), node_indices({n1, n2}), functions(LegandreElementFunctions(p)) {}
+
+    // Конструктор принимает индекс, номер области, порядок базисных функций и список номеров узлов
+    Element(int idx, int area, int p, vector<int> nodes)
+        : index(idx), area(area), node_indices(nodes), functions(LegandreElementFunctions(p)) {}
+
+    // Конструктор принимает список номеров узлов, порядок базисных функций
+    Element(int p, vector<int> nodes)
+        : node_indices(nodes), functions(LegandreElementFunctions(p)) {}
 
     void print() const
     {
@@ -47,14 +58,14 @@ public:
         cout << "]" << endl;
     }
 
-    vector<int> get_node_indexes() const
+    vector<int> get_node_indeces() const
     {
         return node_indices;
     }
 
     double grad_of_i_func(int i, double xi) const
     {
-        return functions.grad(i, xi);
+        return functions.derivative(i, xi);
     }
 
     double value_of_i_func(int i, double xi) const
@@ -88,15 +99,17 @@ public:
             }
         }
 
-        return abs(x_coord[0] - x_coord[1]);
+        return std::abs(x_coord[0] - x_coord[1]);
     }
 };
 
-
-// int main(){
+// int main()
+// {
 //     Node n1(2, 3);
 //     Node n2(3, 0);
-//     Element e(0, 1, {2, 3});
+//     Element e(0, 1, 2, 2, 3);
 
-//     cout << e.computeJacobi({n1, n2});
+//     cout << e.computeJacobi({n1, n2}) << endl;
+//     cout << e.value_of_i_func(0, 1.0/3.0) << endl;
+//     return 0;
 // }

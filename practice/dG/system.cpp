@@ -204,7 +204,7 @@ public:
         vector<double> x_coord;
         double coord;
 
-        for (int node_index : element.get_node_indexes())
+        for (int node_index : element.get_node_indeces())
         {
             coord = grid.get_node(node_index).get_coordinate();
             x_coord.push_back(coord);
@@ -250,7 +250,7 @@ public:
             const Element &element = grid.elements[i];
             for (int j = 0; j < 2; j++)
             {
-                int global_index = element.get_node_indexes()[j];
+                int global_index = element.get_node_indeces()[j];
                 return_force[global_index] += local_force[j];
             }
         }

@@ -160,7 +160,7 @@ public:
         // Для каждого элемента добавляем связи между его узлами
         for (Element element : grid.elements)
         {
-            auto nodes = element.get_node_indexes();
+            auto nodes = element.get_node_indeces();
             for (int i = 0; i < 2; i++)
             {
                 for (int j = 0; j < 2; j++)
@@ -223,7 +223,7 @@ public:
 
             LocalMatrix lm(i);
             lm.fillStiffnessMatrix(grid, lambda_value);
-            this->add_local_matrix(lm, element.get_node_indexes(), scalar);
+            this->add_local_matrix(lm, element.get_node_indeces(), scalar);
         }
     }
 
@@ -240,7 +240,7 @@ public:
 
             LocalMatrix lm(i);
             lm.fillMassMatrix(grid, sigma_value);
-            this->add_local_matrix(lm, element.get_node_indexes(), scalar);
+            this->add_local_matrix(lm, element.get_node_indeces(), scalar);
         }
     }
 };

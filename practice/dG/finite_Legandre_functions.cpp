@@ -1,4 +1,4 @@
-// #pragma once
+#pragma once
 #include <iostream>
 #include <string>
 #include <vector>
@@ -8,14 +8,13 @@ using namespace std;
 
 class LegandreBasis
 {
-    unsigned int p;    // порядок функции Лагранжа
-    int global_number; // глобальный номер фукнции
+    unsigned int p; // порядок функции Лагранжа
 
 public:
     LegandreBasis() {}
 
     LegandreBasis(unsigned int p, int global_number)
-        : p(p), global_number(global_number) {}
+        : p(p) {}
 
     virtual ~LegandreBasis() = default;
 
@@ -112,11 +111,11 @@ public:
     int order() const { return p; }
 };
 
-class LegandreElement : public FiniteElementSpace
+class LegandreElementFunctions : public FiniteElementSpace
 {
 public:
     // Конструктор принимает порядок p (>=1)
-    explicit LegandreElement(int p) : FiniteElementSpace(p)
+    explicit LegandreElementFunctions(int p) : FiniteElementSpace(p)
     {
         if (p < 1)
             throw std::invalid_argument("Order must be >= 1");
@@ -146,17 +145,17 @@ public:
 //     }
 // };
 
-int main()
-{
-    LegandreElement linear(1);
-    LegandreElement quadratic(2);
-    LegandreElement cubic(3);
-    // cout << linear.value(0, 1/3) << endl;
-    // cout << quadratic.value(0, 1/3) << endl;
-    cout << cubic.value(3, 0.0) << endl;
-    cout << cubic.value(3, 1.0 / 3.0) << endl;
-    cout << cubic.value(3, 2.0 / 3.0) << endl;
-    cout << cubic.value(3, 1.0) << endl;
+// int main()
+// {
+//     LegandreElementFunctions linear(1);
+//     LegandreElementFunctions quadratic(2);
+//     LegandreElementFunctions cubic(3);
+//     // cout << linear.value(0, 1/3) << endl;
+//     // cout << quadratic.value(0, 1/3) << endl;
+//     cout << cubic.value(3, 0.0) << endl;
+//     cout << cubic.value(3, 1.0 / 3.0) << endl;
+//     cout << cubic.value(3, 2.0 / 3.0) << endl;
+//     cout << cubic.value(3, 1.0) << endl;
 
-    return 0;
-}
+//     return 0;
+// }

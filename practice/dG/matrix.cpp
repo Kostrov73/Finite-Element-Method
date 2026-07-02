@@ -4,7 +4,6 @@
 #include <vector>
 #include <set>
 #include <fstream>
-#include <algorithm>
 
 using namespace std;
 
@@ -222,6 +221,8 @@ public:
 
     vector<double> operator*(const vector<double> &x) const
     {
+        if (x.size() != n)
+            throw out_of_range("Vector size doe's not fit matrix indeces");
         vector<double> result(n, 0.0);
 
         for (int i = 0; i < n; ++i)

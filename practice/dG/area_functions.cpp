@@ -9,7 +9,7 @@ using namespace std;
 
 double true_function(double x, double t)
 {
-    return x * t;
+    return 1.0;
 }
 
 vector<double> u_0(const Grid &grid, double t0)
@@ -25,7 +25,7 @@ vector<double> u_0(const Grid &grid, double t0)
 double right_part(double x, double t)
 {
     // f Formula:
-    return x;
+    return 0.0;
 }
 
 double lambda(int i, double t)
@@ -33,7 +33,7 @@ double lambda(int i, double t)
     switch (i)
     {
     case 1:
-        return 1.0;
+        return 0.0;
     default:
         return 7.0;
     }
@@ -49,7 +49,7 @@ double sigma(int i, double t)
     switch (i)
     {
     case 1:
-        return 1.0;
+        return 0.0;
     default:
         return 7.0;
     }
@@ -57,7 +57,7 @@ double sigma(int i, double t)
 
 double v(double x)
 {
-    return x;
+    return 1.0;
 }
 
 double g(int idx, double x, double t)
@@ -65,7 +65,7 @@ double g(int idx, double x, double t)
     switch (idx)
     {
     case 1:
-        return x * t;
+        return 1.0;
     case 2:
         return x * t;
     default:

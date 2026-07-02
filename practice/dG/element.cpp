@@ -2,8 +2,8 @@
 #include <iostream>
 #include <vector>
 #include <bits/stdc++.h>
+#include <cmath>
 #include <cstdlib>
-#include <algorithm>
 
 #include "node.cpp"
 #include "matrix.cpp"
@@ -59,7 +59,7 @@ public:
         cout << "] w/ " << functions.order() << " function order" << endl;
     }
 
-    vector<int> get_node_indeces() const
+    vector<int> get_node_indices() const
     {
         return node_indices;
     }

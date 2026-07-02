@@ -15,14 +15,14 @@ using namespace std;
 
 class System
 {
+    GlobalMatrix gm;
     int n;
 
-    GlobalMatrix gm;
     vector<double> f;
     vector<double> solution;
 
 public:
-    System(const Grid &gr) : gm(gr), n(gr.n), f(n), solution(n)
+    System(const Grid &gr) : gm(gr), n(gm.get_n()), f(n), solution(n)
     {
         // gm.assembleGlobalStiffness(gr, t[0]);
         // gm.assembleGlobalMass(gr, t[0]);
@@ -41,7 +41,7 @@ public:
 
     vector<double> solveStep(const Grid &gr, double t_prev, double t_curr,
                              const vector<double> &u_prev,
-                             double tol, int max_iter) 
+                             double tol, int max_iter)
     {
         double dt = t_curr - t_prev;
 
@@ -49,7 +49,7 @@ public:
         M.assembleGlobalMass(gr, t_curr);
         K.assembleGlobalStiffness(gr, t_curr);
 
-        gm = M + (dt / 2.0) * K; // левая часть
+        gm = M + (dt / 2.0) * K;             // левая часть
         GlobalMatrix B = M - (dt / 2.0) * K; // часть правой части
 
         vector<double> F_prev = assembleGlobalForce(gr, t_prev);
@@ -62,6 +62,23 @@ public:
         accountingConditions(gr, t_curr);
 
         return solveConjugateGradient(tol, max_iter);
+    }
+
+    void solveStationary(const Grid &grid, double t)
+    {
+        // 1. Собираем матрицу жёсткости (без массовой)
+        gm.assembleGlobalStiffness(grid, t); // собирает K (конвекция + диффузия + внутренние грани)
+
+        // 2. Собираем правую часть (источники)
+        f = assembleGlobalForce(grid, t);
+
+        printGlobalMatrix();
+        // 3. Добавляем вклады от внешних граней (граничные условия Дирихле)
+        accountingConditions(grid, t); // модифицирует gm и f
+
+        printGlobalMatrix();
+        // 4. Решаем систему
+        solution = solveCGM(1e-12, 10000);
     }
 
     void outputSolutionInFile(const string &filename)
@@ -197,21 +214,24 @@ public:
 
     vector<double> fillRightPart(const Grid &grid, int index, double t)
     {
-        vector<double> res(2);
-
         const Element &element = grid.elements[index];
+        int p = element.get_order();
 
-        vector<double> x_coord;
-        double coord;
+        vector<double> res(p + 1, 0.0);
 
-        for (int node_index : element.get_node_indeces())
-        {
-            coord = grid.get_node(node_index).get_coordinate();
-            x_coord.push_back(coord);
-        }
+        double x_left = grid.nodes[element.get_node_indices()[0]].get_coordinate();
 
-        FiniteElementFunctions x;
-        x.set_coefficients(x_coord);
+        // vector<double> x_coord;
+        // double coord;
+
+        // for (int node_index : element.get_node_indices())
+        // {
+        //     coord = grid.get_node(node_index).get_coordinate();
+        //     x_coord.push_back(coord);
+        // }
+
+        // LagrangeElementFunctions x(p);
+        // x.set_coefficients(x_coord);
         // Численное интегрирование (квадратура Гаусса 2)
         vector<double> gauss_points = {0.211324865405187, 0.788675134594813}; // точки для [0,1]
         vector<double> weights = {0.5, 0.5};
@@ -223,16 +243,17 @@ public:
             double weight = 0.5;
 
             // Значения базисных функций в точке Гаусса
-            vector<double> psi_values(2);
-            for (int i = 0; i < 2; i++)
+            vector<double> psi_values(p + 1);
+            for (int i = 0; i < p + 1; i++)
                 psi_values[i] = element.value_of_i_func(i, xi);
 
-            double x_value = x.value_with_coef(xi);
-
+            // double x_value = x.evaluate(xi);
             double detJ = element.computeJacobi(grid.nodes);
 
+            double x_value = x_left + xi * detJ;
+
             double f_val = right_part(x_value, t);
-            for (int ii = 0; ii < 2; ++ii)
+            for (int ii = 0; ii < p + 1; ++ii)
                 res[ii] += f_val * psi_values[ii] * weight * detJ;
         }
 
@@ -241,16 +262,16 @@ public:
 
     vector<double> assembleGlobalForce(const Grid &grid, double t)
     {
-        vector<double> local_force, return_force(grid.nodes.size(), 0.0);
+        vector<double> local_force(n, 0.0), return_force(n, 0.0);
         for (int i = 0; i < grid.elements.size(); i++)
         {
             local_force = fillRightPart(grid, i, t);
 
             // Добавление в глобальный вектор
             const Element &element = grid.elements[i];
-            for (int j = 0; j < 2; j++)
+            for (int j = 0; j < element.get_order() + 1; j++)
             {
-                int global_index = element.get_node_indeces()[j];
+                int global_index = element.get_global_dof()[j];
                 return_force[global_index] += local_force[j];
             }
         }
@@ -415,26 +436,82 @@ public:
         int node;
         in >> num_faces;
 
-        for (int face_idx = 0; face_idx < num_faces; face_idx++)
+        for (int face_idx = 0; face_idx < num_faces; ++face_idx)
         {
             in >> node >> area;
-
             double coord = grid.nodes[node].get_coordinate();
-            // Получаем значение граничного условия для данной области
-            double boundary_value = g(area, coord, t);
-            // Обнуляем строку и столбец в матрице
-            for (int other_node = 0; other_node < n; other_node++)
 
-                if (other_node != node)
+            // 1. Найти элемент, содержащий этот узел
+            const Element *elem = nullptr;
+            for (const auto &e : grid.elements)
+            {
+                auto nodes = e.get_node_indices();
+                if (find(nodes.begin(), nodes.end(), node) != nodes.end())
                 {
-                    f[other_node] -= gm.get(other_node, node) * boundary_value;
-                    gm.set_to(node, other_node, 0.0);
-                    gm.set_to(other_node, node, 0.0);
-
-                    // Устанавливаем диагональ и правую часть для граничного узла
-                    gm.set_to(node, node, 1.0);
-                    f[node] = boundary_value;
+                    elem = &e;
+                    break;
                 }
+            }
+            if (!elem)
+            {
+                cerr << "Warning: узел " << node << " не найден ни в одном элементе\n";
+                continue;
+            }
+
+            // 2. Определить, левая или правая грань
+            double xi_face;
+            double n_face; // внешняя нормаль
+            if (area == 1)
+            {
+                xi_face = 0.0;
+                n_face = -1.0; // левая грань, нормаль наружу влево
+            }
+            else if (area == 2)
+            {
+                xi_face = 1.0;
+                n_face = +1.0; // правая грань, нормаль наружу вправо
+            }
+            else
+            {
+                // Узел не на границе элемента – такого быть не должно
+                continue;
+            }
+
+            double v_face = v(coord);
+            double vn = v_face * n_face; // v * n
+            int p = elem->get_order();
+
+            // 3. Если поток входит (vn < 0), добавляем вклад в правую часть
+            if (vn < 0)
+            {
+                double g_val = g(area, coord, t);
+                for (int i = 0; i <= p; ++i)
+                {
+                    double phi = elem->value_of_i_func(i, xi_face);
+                    int dof = elem->get_global_dof()[i];
+                    // Вклад: -vn * g * phi
+                    f[dof] += -vn * g_val * phi;
+                }
+            }
+            else if (vn > 0)
+            {
+                // Выходящий поток: матричный вклад (если не учтён в локальной матрице)
+                LocalMatrix block(p + 1, p + 1);
+                for (int i = 0; i <= p; ++i)
+                {
+                    double phi_i = elem->value_of_i_func(i, xi_face);
+                    for (int j = 0; j <= p; ++j)
+                    {
+                        double phi_j = elem->value_of_i_func(j, xi_face);
+                        block[i][j] = -vn * phi_j * phi_i;
+                    }
+                }
+                block.print();
+                for (int ii = 0; ii < elem->get_order() + 1; ii++)
+                    cout << elem->get_global_dof()[ii] << endl;
+
+                gm.add_local_matrix(block, elem->get_global_dof(), 1.0);
+            }
         }
     }
 
@@ -499,6 +576,7 @@ public:
         vector<double> r(n), p(n), Ap(n);
 
         // Вычисляем начальную невязку: r = b - Ax (где b - вектор f)
+        cout << gm.get_n() << " " << x.size() << endl;
         r = gm * x;
         for (int i = 0; i < n; i++)
             r[i] = f[i] - r[i];
@@ -536,5 +614,45 @@ public:
 
         cout << "Did not converge in " << max_iter << " iterations\n";
         return x;
+    }
+
+    vector<double> solveCGM(double eps, int max_iter)
+    {
+        vector<double> r(n), p(n), Ap(n), res(n);
+        r = gm * res;
+        for (int i = 0; i < n; i++)
+            r[i] = f[i] - r[i];
+        p = r;
+        double r_old = dotProduct(r, r);
+        if (r_old == 0.0)
+            return res;
+
+        for (int iter = 0; iter < max_iter; iter++)
+        {
+            Ap = gm * p;
+            double denom = dotProduct(p, Ap);
+            if (fabs(denom) < 1e-30)
+            {
+                cout << "Warning: denominator too small in CG" << endl;
+                return res;
+            }
+            double alpha = r_old / denom;
+            for (int i = 0; i < n; i++)
+                res[i] += alpha * p[i];
+            for (int i = 0; i < n; i++)
+                r[i] -= alpha * Ap[i];
+            double r_new = dotProduct(r, r);
+            if (sqrt(r_new) < eps)
+            {
+                // cout << "CG converged in " << iter + 1 << " iterations" << endl;
+                return res;
+            }
+            double beta = r_new / r_old;
+            for (int i = 0; i < n; i++)
+                p[i] = r[i] + beta * p[i];
+            r_old = r_new;
+        }
+        cout << "CG did not converge after " << max_iter << " iterations" << endl;
+        return res;
     }
 };

@@ -52,18 +52,18 @@ public:
         int n;
         int node1, node2, area, p;
         vector<int> temp_dof;
-        int last_dof_index = 0;
+        int next_dof_index = 0;
         in >> n;
         for (int i = 0; i < n; i++)
         {
             in >> node1 >> node2 >> area >> p;
 
             temp_dof.resize(p + 1);
-            iota(temp_dof.begin(), temp_dof.end(), last_dof_index);
+            iota(temp_dof.begin(), temp_dof.end(), next_dof_index);
             elements.emplace_back(i, area, p, vector<int>{node1, node2});
             elements[i].set_global_dof(temp_dof);
 
-            last_dof_index = temp_dof.back();
+            next_dof_index = temp_dof.back() + 1;
         }
     }
     const Element &get_element(int i) const

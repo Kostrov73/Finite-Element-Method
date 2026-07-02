@@ -3,7 +3,6 @@
 #include <cmath>
 #include <vector>
 #include <set>
-#include <stdexcept>
 
 #include "grid.cpp"
 #include "area_functions.cpp"
@@ -16,8 +15,7 @@ class LocalMatrix : public Matrix
 
 public:
     // Конструктор для локальной матрицы фиксированного размера
-    LocalMatrix(int index) : index(index), Matrix(2, 2) {}
-    LocalMatrix() : index(-1), Matrix(2, 2) {}
+    LocalMatrix(int index, int p) : index(index), Matrix(p, p) {}
 
     // Заполнение матрицы диффузии
     void fillDiffusionVolume(const Grid &grid,
@@ -59,7 +57,7 @@ public:
     {
         const Element &elem = grid.elements[index];
 
-        auto node_indices = elem.get_node_indeces();
+        auto node_indices = elem.get_node_indices();
         const auto &nodes = grid.nodes;
         double x0 = nodes[node_indices[0]].get_coordinate();
 
@@ -189,34 +187,58 @@ public:
 
     void build_matrix_portrait(const Grid &grid)
     {
-        // Временная структура для хранения связей
-        vector<set<int>> connections(n);
+        // 1. Определяем общее число степеней свободы (DOF)
+        int total_dof = 0;
+        for (const auto &elem : grid.elements)
+            total_dof += elem.get_order() + 1; // p+1 на элемент
+        n = total_dof;
 
-        // Для каждого элемента добавляем связи между его узлами
-        for (Element element : grid.elements)
+        // 2. Временные множества для хранения связей (столбцов) для каждой строки
+        std::vector<std::set<int>> connections(n);
+
+        // 3. Внутриэлементные связи (диагональные блоки)
+        for (const auto &elem : grid.elements)
         {
-            auto nodes = element.get_node_indeces();
-            for (int i = 0; i < 2; i++)
+            auto dof = elem.get_global_dof(); // вектор размера p+1
+            int sz = dof.size();
+            for (int i = 0; i < sz; ++i)
             {
-                for (int j = 0; j < 2; j++)
+                for (int j = 0; j < sz; ++j)
                 {
-                    connections[nodes[i]].insert(nodes[j]);
+                    connections[dof[i]].insert(dof[j]);
                 }
             }
         }
 
-        // Преобразуем в CSR структуру
+        // 4. Межэлементные связи от внутренних граней (upwind-потоки)
+        //    Для каждой пары соседних элементов L и R добавляем все возможные связи
+        //    между их степенями свободы (симметрично, чтобы портрет вмещал любые блоки)
+        for (int e = 0; e < grid.elements.size() - 1; ++e)
+        {
+            const auto &L = grid.elements[e];
+            const auto &R = grid.elements[e + 1];
+            auto dofL = L.get_global_dof();
+            auto dofR = R.get_global_dof();
+            for (int i = 0; i < dofL.size(); ++i)
+            {
+                for (int j = 0; j < dofR.size(); ++j)
+                {
+                    connections[dofL[i]].insert(dofR[j]);
+                    connections[dofR[j]].insert(dofL[i]); // для симметрии
+                }
+            }
+        }
+
+        // Преобразование множеств в CSR формат
         row_ptr.resize(n + 1);
         row_ptr[0] = 0;
         for (int i = 0; i < n; ++i)
         {
             row_ptr[i + 1] = row_ptr[i] + connections[i].size();
         }
-
         col_indices.resize(row_ptr[n]);
         values.resize(row_ptr[n], 0.0);
 
-        // Заполняем col_indices
         int idx = 0;
         for (int i = 0; i < n; ++i)
         {
@@ -225,35 +247,48 @@ public:
         }
     }
     void add_block(const Matrix &block,
-                   const std::vector<int> &row_indices,
-                   const std::vector<int> &col_indices,
+                   const std::vector<int> &row_dofs,
+                   const std::vector<int> &col_dofs,
                    double scalar = 1.0)
     {
         int nr = block.rows();
         int nc = block.cols();
-        if (row_indices.size() < nr || col_indices.size() < nc)
-            throw std::invalid_argument("Index vectors too small");
+        if (row_dofs.size() < nr || col_dofs.size() < nc)
+            throw std::invalid_argument("Not enough indices");
+
         for (int i = 0; i < nr; ++i)
         {
-            int row = row_indices[i];
+            int row = row_dofs[i];
+            if (row < 0 || row >= n)
+                throw std::out_of_range("Row index out of range");
+
+            // Дополнительная проверка валидности row_ptr
+            if (row_ptr[row] > row_ptr[row + 1])
+                throw std::logic_error("Invalid row_ptr");
+            if (row_ptr[row + 1] > (int)this->col_indices.size())
+                throw std::out_of_range("row_ptr[row+1] exceeds col_indices size");
+
             for (int j = 0; j < nc; ++j)
             {
-                int col = col_indices[j];
-                double val = block[i][j] * scalar;
-                // Поиск позиции
+                int col = col_dofs[j];
+                if (col < 0 || col >= n)
+                    throw std::out_of_range("Column index out of range");
+
                 bool found = false;
                 for (int k = row_ptr[row]; k < row_ptr[row + 1]; ++k)
                 {
-                    if (col_indices[k] == col)
+                    if (k >= (int)this->col_indices.size()) // защита
+                        throw std::out_of_range("k out of col_indices range");
+                    if (this->col_indices[k] == col)
                     {
-                        values[k] += val;
+                        this->values[k] += block[i][j] * scalar;
                         found = true;
                         break;
                     }
                 }
                 if (!found)
                 {
-                    // Для отладки можно выбросить исключение
+                    std::cerr << "Entry not found: row=" << row << ", col=" << col << std::endl;
                     throw std::runtime_error("Sparse matrix entry not found");
                 }
             }
@@ -290,18 +325,18 @@ public:
         for (int i = 0; i < grid.get_num_elements(); i++)
         {
             element = grid.elements[i];
-            lambda_value = lambda(element.get_area(), t);
 
-            if (lambda_value == 0.0)
-                continue;
-
-            LocalMatrix lm(i);
             int nbf = element.get_order() + 1;
-            lm.resize(nbf, nbf);
+            LocalMatrix lm(i, nbf);
             lm.zero();
 
-            lm.fillDiffusionVolume(grid, lambda_value);
             lm.fillConvectionVolume(grid, v);
+
+            double lambda_value = lambda(element.get_area(), t);
+            if (std::abs(lambda_value) > 1e-15)
+            {
+                lm.fillDiffusionVolume(grid, lambda_value);
+            }
 
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
@@ -310,7 +345,7 @@ public:
             const Element &L = grid.elements[i];
             const Element &R = grid.elements[i + 1];
 
-            auto node_indices = L.get_node_indeces();
+            auto node_indices = L.get_node_indices();
             double x_face = grid.nodes[node_indices[1]].get_coordinate();
 
             double v_face = v(x_face);
@@ -383,9 +418,12 @@ public:
             if (sigma_value == 0.0)
                 continue;
 
-            LocalMatrix lm(i);
+            int nbf = element.get_order() + 1;
+            LocalMatrix lm(i, nbf);
+            lm.zero();
+
             lm.fillMassMatrix(grid, sigma_value);
-            this->add_local_matrix(lm, element.get_node_indeces(), scalar);
+            this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
     }
 };

@@ -15,7 +15,7 @@ class LagrangeBasis
 public:
     LagrangeBasis(int p, int local_index) : p_(p), local_index_(local_index), global_index_(-1)
     {
-        if (p < 1 || local_index < 0 || local_index > p)
+        if (p < 0 || local_index < 0 || local_index > p)
             throw std::invalid_argument("Invalid p or local_index");
     }
 

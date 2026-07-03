@@ -91,6 +91,13 @@ public:
 
     vector<int> get_global_dof() const { return global_dof; }
 
+    void print_global_dof() const
+    {
+        for (auto i : global_dof)
+            cout << i << " ";
+        cout << endl;
+    }
+
     double computeJacobi(const vector<Node> all_nodes) const
     {
         // сделать передачу координат точек в функцию

@@ -30,6 +30,7 @@ double right_part(double x, double t)
 
 double lambda(int i, double t)
 {
+    return 0.0;
     switch (i)
     {
     case 1:
@@ -39,13 +40,14 @@ double lambda(int i, double t)
     }
 }
 
-double gamma(int i, double t)
-{
-    return 7;
-}
+// double gamma(int i, double t)
+// {
+//     return 7;
+// }
 
 double sigma(int i, double t)
 {
+    return 0.0;
     switch (i)
     {
     case 1:
@@ -67,7 +69,7 @@ double g(int idx, double x, double t)
     case 1:
         return 1.0;
     case 2:
-        return x * t;
+        return 1.0;
     default:
         return 0;
     }

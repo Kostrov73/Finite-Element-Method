@@ -6,6 +6,7 @@
 
 #include "special_matrix.cpp"
 // #include "bound.cpp"
+#include "preconditioner.cpp"
 
 #define COLOR_RED "\033[31m"
 #define COLOR_GREEN "\033[32m"
@@ -21,8 +22,10 @@ class System
     vector<double> f;
     vector<double> solution;
 
+    int n_elem;
+
 public:
-    System(const Grid &gr) : gm(gr), n(gm.get_n()), f(n), solution(n)
+    System(const Grid &gr) : gm(gr), n(gm.get_n()), f(n), solution(n), n_elem(gr.get_num_elements())
     {
         // gm.assembleGlobalStiffness(gr, t[0]);
         // gm.assembleGlobalMass(gr, t[0]);
@@ -67,18 +70,24 @@ public:
     void solveStationary(const Grid &grid, double t)
     {
         // 1. Собираем матрицу жёсткости (без массовой)
+        // GlobalMatrix M(grid);
+        // M.assembleGlobalMass(grid, t);
+        // M.print();
         gm.assembleGlobalStiffness(grid, t); // собирает K (конвекция + диффузия + внутренние грани)
 
         // 2. Собираем правую часть (источники)
         f = assembleGlobalForce(grid, t);
 
-        printGlobalMatrix();
+        // printGlobalMatrix();
         // 3. Добавляем вклады от внешних граней (граничные условия Дирихле)
         accountingConditions(grid, t); // модифицирует gm и f
 
-        printGlobalMatrix();
+        // printGlobalMatrix();
         // 4. Решаем систему
-        solution = solveCGM(1e-12, 10000);
+        // solution = solveCGM(1e-12, 10000);
+
+        // ILU0Preconditioner precon(gm); // строит ILU0-разложение
+        solution = solveGMRES(1e-15, 1000, 30);
     }
 
     void outputSolutionInFile(const string &filename)
@@ -482,34 +491,29 @@ public:
             int p = elem->get_order();
 
             // 3. Если поток входит (vn < 0), добавляем вклад в правую часть
-            if (vn < 0)
+
+            if (vn < 0) // Входящий поток (левая граница, n_face = -1)
             {
                 double g_val = g(area, coord, t);
-                for (int i = 0; i <= p; ++i)
-                {
-                    double phi = elem->value_of_i_func(i, xi_face);
-                    int dof = elem->get_global_dof()[i];
-                    // Вклад: -vn * g * phi
-                    f[dof] += -vn * g_val * phi;
-                }
-            }
-            else if (vn > 0)
-            {
-                // Выходящий поток: матричный вклад (если не учтён в локальной матрице)
                 LocalMatrix block(p + 1, p + 1);
+
                 for (int i = 0; i <= p; ++i)
                 {
-                    double phi_i = elem->value_of_i_func(i, xi_face);
+                    double phi_i = elem->value_of_i_func(i, xi_face); // xi_face = 0.0
+                    int dof = elem->get_global_dof()[i];
+
+                    // 1. Вклад в правую часть (все верно)
+                    f[dof] += -vn * g_val * phi_i;
+
+                    // 2. Вклад в матрицу от физического потока на границе
+                    // Для левой границы vn = -1, поэтому -vn = +1.
+                    // Это добавит +1.0 в позицию (0, 0) самого первого элемента!
                     for (int j = 0; j <= p; ++j)
                     {
                         double phi_j = elem->value_of_i_func(j, xi_face);
                         block[i][j] = -vn * phi_j * phi_i;
                     }
                 }
-                block.print();
-                for (int ii = 0; ii < elem->get_order() + 1; ii++)
-                    cout << elem->get_global_dof()[ii] << endl;
-
                 gm.add_local_matrix(block, elem->get_global_dof(), 1.0);
             }
         }
@@ -517,8 +521,6 @@ public:
 
     void generateAllConditions(vector<vector<int>> conditions)
     {
-        int n_elem = n - 1;
-
         // out << (x_elem * y_elem) * 2 + (x_elem * z_elem) * 2 + (y_elem * z_elem) * 2 << endl;
 
         for (int ii = 0; ii < 3; ii++)
@@ -534,7 +536,7 @@ public:
                 case 2:
                     // Left/Right
                     {
-                        out << (n - 1) * (side - 1) << " " << side << endl;
+                        out << n_elem * (side - 1) << " " << side << endl;
 
                         counter++;
 
@@ -616,43 +618,6 @@ public:
         return x;
     }
 
-    vector<double> solveCGM(double eps, int max_iter)
-    {
-        vector<double> r(n), p(n), Ap(n), res(n);
-        r = gm * res;
-        for (int i = 0; i < n; i++)
-            r[i] = f[i] - r[i];
-        p = r;
-        double r_old = dotProduct(r, r);
-        if (r_old == 0.0)
-            return res;
-
-        for (int iter = 0; iter < max_iter; iter++)
-        {
-            Ap = gm * p;
-            double denom = dotProduct(p, Ap);
-            if (fabs(denom) < 1e-30)
-            {
-                cout << "Warning: denominator too small in CG" << endl;
-                return res;
-            }
-            double alpha = r_old / denom;
-            for (int i = 0; i < n; i++)
-                res[i] += alpha * p[i];
-            for (int i = 0; i < n; i++)
-                r[i] -= alpha * Ap[i];
-            double r_new = dotProduct(r, r);
-            if (sqrt(r_new) < eps)
-            {
-                // cout << "CG converged in " << iter + 1 << " iterations" << endl;
-                return res;
-            }
-            double beta = r_new / r_old;
-            for (int i = 0; i < n; i++)
-                p[i] = r[i] + beta * p[i];
-            r_old = r_new;
-        }
-        cout << "CG did not converge after " << max_iter << " iterations" << endl;
-        return res;
-    }
+    vector<double> solveGMRES(double eps, int max_iter, int m);
+    vector<double> solveGMRES(double eps, int max_iter, int m, ILU0Preconditioner &M);
 };

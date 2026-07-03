@@ -331,7 +331,6 @@ public:
             lm.zero();
 
             lm.fillConvectionVolume(grid, v);
-
             double lambda_value = lambda(element.get_area(), t);
             if (std::abs(lambda_value) > 1e-15)
             {
@@ -357,52 +356,62 @@ public:
 
             if (v_face > 0)
             {
-                Matrix block_LL(pL + 1, pL + 1), block_RL(pR + 1, pL + 1);
-                for (int i = 0; i <= pL; ++i)
-                {
-                    double phi_iL = L.value_of_i_func(i, 1.0);
-                    for (int j = 0; j <= pL; ++j)
-                    {
-                        double phi_jL = L.value_of_i_func(j, 1.0);
-                        block_LL[i][j] = phi_jL * phi_iL;
-                    }
-                    for (int j = 0; j <= pR; ++j)
-                    {
-                        double phi_jL = L.value_of_i_func(j, 1.0); // обратите внимание: j-я функция L
-                        double phi_iR = R.value_of_i_func(i, 0.0);
-                        block_RL[i][j] = phi_jL * phi_iR;
-                    }
-                }
-                add_block(block_LL, L.get_global_dof(), L.get_global_dof(), -v_face);
-                add_block(block_RL, R.get_global_dof(), L.get_global_dof(), +v_face);
-            }
-            else
-            {
-                // v_face < 0
-                // блок R-R
+                // Блок R-R (локальный для R на левой границе)
                 Matrix block_RR(pR + 1, pR + 1);
-                for (int i = 0; i <= pR; ++i)
+                for (int r = 0; r <= pR; ++r)
                 {
-                    double phi_iR = R.value_of_i_func(i, 0.0);
-                    for (int j = 0; j <= pR; ++j)
+                    double phi_rR = R.value_of_i_func(r, 0.0);
+                    for (int c = 0; c <= pR; ++c)
                     {
-                        double phi_jR = R.value_of_i_func(j, 0.0);
-                        block_RR[i][j] = phi_jR * phi_iR;
+                        double phi_cR = R.value_of_i_func(c, 0.0);
+                        block_RR[r][c] = phi_cR * phi_rR;
                     }
                 }
-                // блок L-R
-                Matrix block_LR(pL + 1, pR + 1);
-                for (int i = 0; i <= pL; ++i)
-                {
-                    double phi_iL = L.value_of_i_func(i, 1.0);
-                    for (int j = 0; j <= pR; ++j)
-                    {
-                        double phi_jR = R.value_of_i_func(j, 0.0);
-                        block_LR[i][j] = phi_jR * phi_iL;
+
+                // Блок R-L (связь R и L на грани)
+                Matrix block_RL(pR + 1, pL + 1);
+                for (int r = 0; r <= pR; ++r)
+                {                                              // r - индекс тестовой функции R
+                    double phi_rR = R.value_of_i_func(r, 0.0); // на левой границе R
+                    for (int c = 0; c <= pL; ++c)
+                    {                                              // c - индекс базисной функции L
+                        double phi_cL = L.value_of_i_func(c, 1.0); // на правой границе L
+                        block_RL[r][c] = phi_cL * phi_rR;
                     }
                 }
                 add_block(block_RR, R.get_global_dof(), R.get_global_dof(), +v_face);
-                add_block(block_LR, L.get_global_dof(), R.get_global_dof(), -v_face);
+                add_block(block_RL, R.get_global_dof(), L.get_global_dof(), -v_face);
+            }
+            else
+            {
+
+                // Блок L-L (локальный для L на правой границе)
+                Matrix block_LL(pL + 1, pL + 1);
+                for (int r = 0; r <= pL; ++r)
+                {                                              // r - индекс тестовой функции L
+                    double phi_rL = L.value_of_i_func(r, 1.0); // на правой границе
+                    for (int c = 0; c <= pL; ++c)
+                    { // c - индекс базисной функции L
+                        double phi_cL = L.value_of_i_func(c, 1.0);
+                        block_LL[r][c] = phi_cL * phi_rL;
+                    }
+                }
+
+                // Блок L-R (связь L и R на грани)
+                Matrix block_LR(pL + 1, pR + 1);
+                for (int r = 0; r <= pL; ++r)
+                {                                              // r - индекс тестовой функции L
+                    double phi_rL = L.value_of_i_func(r, 1.0); // на правой границе L
+                    for (int c = 0; c <= pR; ++c)
+                    {                                              // c - индекс базисной функции R
+                        double phi_cR = R.value_of_i_func(c, 0.0); // на левой границе R
+                        block_LR[r][c] = phi_cR * phi_rL;
+                    }
+                }
+
+                // ✅ ИСПРАВЛЕННЫЕ ЗНАКИ:
+                add_block(block_LL, L.get_global_dof(), L.get_global_dof(), -v_face);
+                add_block(block_LR, L.get_global_dof(), R.get_global_dof(), +v_face);
             }
         }
     }

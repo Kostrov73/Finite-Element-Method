@@ -9,6 +9,52 @@
 
 using namespace std;
 
+// Возвращает точки и веса квадратуры Гаусса-Лежандра на отрезке [0, 1]
+std::pair<std::vector<double>, std::vector<double>> getGaussLegendrePoints(int n)
+{
+    if (n < 1)
+        throw std::invalid_argument("Number of Gauss points must be >= 1");
+
+    switch (n)
+    {
+    case 1:
+        return {
+            {0.5},
+            {1.0}};
+
+    case 2:
+        return {
+            {0.211324865405187, 0.788675134594813},
+            {0.5, 0.5}};
+
+    case 3:
+        return {
+            {0.112701665379258, 0.5, 0.887298334620742},
+            {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0}};
+
+    case 4:
+        return {
+            {0.069431844202974, 0.330009478207572, 0.669990521792428, 0.930568155797026},
+            {0.173927422568727, 0.326072577431273, 0.326072577431273, 0.173927422568727}};
+
+    case 5:
+        return {
+            {0.046910077030668, 0.230765344947159, 0.5, 0.769234655052841, 0.953089922969332},
+            {0.118463442528094, 0.239314335249683, 0.284444444444444, 0.239314335249683, 0.118463442528094}};
+
+    case 6:
+        return {
+            {0.033765242898424, 0.169395307233133, 0.380690406933133,
+             0.619309593066867, 0.830604692766867, 0.966234757101576},
+            {0.085662246189585, 0.180380786524069, 0.233956967286345,
+             0.233956967286345, 0.180380786524069, 0.085662246189585}};
+
+    default:
+        throw std::invalid_argument("Gauss-Legendre points not tabulated for n = " + std::to_string(n) +
+                                    ". Max supported: 6");
+    }
+}
+
 class LocalMatrix : public Matrix
 {
     int index;
@@ -24,17 +70,14 @@ public:
         // Получаем элемент по индексу
         const Element &element = grid.elements[index];
 
-        // Численное интегрирование (квадратура Гаусса 2)
-        vector<double> gauss_points = {0.211324865405187, 0.7886751345948128}; // точки для [0,1]
-        vector<double> weights = {0.5, 0.5};
         int p = element.get_order();
 
-        for (double xi : gauss_points)
-        {
-            // Точки и веса для численного интегрирования по Гауссу
-            // double xi = gauss_points[i];
-            double weight = 0.5; // Для другого метода поменять вес
+        auto [gauss_points, weights] = getGaussLegendrePoints(p + 1);
 
+        for (int q = 0; q < (int)gauss_points.size(); ++q)
+        {
+            double xi = gauss_points[q];
+            double weight = weights[q];
             // Вычисляем градиенты базисных функций
             vector<double> dN_dxi(p + 1);
             for (int ii = 0; ii < p + 1; ii++)
@@ -62,11 +105,10 @@ public:
         double x0 = nodes[node_indices[0]].get_coordinate();
 
         double detJ = elem.computeJacobi(grid.nodes);
-        vector<double> gauss_points = {0.211324865405187, 0.7886751345948128};
-        vector<double> weights = {0.5, 0.5};
         int p = elem.get_order();
+        auto [gauss_points, weights] = getGaussLegendrePoints(p + 2);
 
-        for (int q = 0; q < gauss_points.size(); ++q)
+        for (int q = 0; q < (int)gauss_points.size(); ++q)
         {
             double xi = gauss_points[q];
             double weight = weights[q];
@@ -90,16 +132,13 @@ public:
         // Получаем элемент по индексу
         const Element &element = grid.elements[index];
 
-        // Численное интегрирование (квадратура Гаусса 2)
-        vector<double> gauss_points = {0.211324865405187, 0.7886751345948128}; // точки для [0,1]
-        vector<double> weights = {0.5, 0.5};
         int p = element.get_order();
+        auto [gauss_points, weights] = getGaussLegendrePoints(p + 2);
 
-        for (double xi : gauss_points)
+        for (int q = 0; q < (int)gauss_points.size(); ++q)
         {
-            // Точки и веса для численного интегрирования по Гауссу
-            // double xi = gauss_points[i];
-            double weight = 0.5; // Для другого метода поменять вес
+            double xi = gauss_points[q];
+            double weight = weights[q];
 
             vector<double> N(p + 1);
             for (int ii = 0; ii < p + 1; ii++)
@@ -409,7 +448,6 @@ public:
                     }
                 }
 
-                // ✅ ИСПРАВЛЕННЫЕ ЗНАКИ:
                 add_block(block_LL, L.get_global_dof(), L.get_global_dof(), -v_face);
                 add_block(block_LR, L.get_global_dof(), R.get_global_dof(), +v_face);
             }

@@ -241,15 +241,12 @@ public:
 
         // LagrangeElementFunctions x(p);
         // x.set_coefficients(x_coord);
-        // Численное интегрирование (квадратура Гаусса 2)
-        vector<double> gauss_points = {0.211324865405187, 0.788675134594813}; // точки для [0,1]
-        vector<double> weights = {0.5, 0.5};
-        for (double xi : gauss_points)
+        auto [gauss_points, weights] = getGaussLegendrePoints(p + 2);
+
+        for (int q = 0; q < (int)gauss_points.size(); ++q)
         {
-            // Точки и веса для численного интегрирования по Гауссу
-            // double xi = gauss_points[i];
-            // Для другого метода поменять вес
-            double weight = 0.5;
+            double xi = gauss_points[q];
+            double weight = weights[q]; // Точки и веса для численного интегрирования по Гауссу
 
             // Значения базисных функций в точке Гаусса
             vector<double> psi_values(p + 1);

@@ -265,25 +265,6 @@ public:
     // Метод для вывода матрицы
     void print() const
     {
-        cout << "Sparse Matrix " << n << "x" << n << ":" << endl;
-        cout << "Values: ";
-        for (double val : values)
-            cout << val << " ";
-        cout << endl;
-
-        cout << "Column indices: ";
-        for (int col : col_indices)
-            cout << col << " ";
-        cout << endl;
-
-        cout << "Row pointers: ";
-        for (int ptr : row_ptr)
-            cout << ptr << " ";
-        cout << endl;
-        // ofstream out("out.txt");
-
-        // Вывод в виде плотной матрицы для наглядности
-        cout << "Dense representation:" << endl;
         for (int i = 0; i < n; ++i)
         {
             for (int j = 0; j < n; ++j)

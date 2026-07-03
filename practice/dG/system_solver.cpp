@@ -7,137 +7,143 @@
 #include "system.cpp"
 
 using namespace std;
+// ---------- GMRES(m) с ПРАВЫМ предобуславливанием ----------
+vector<double> System::solveGMRES(double eps, int max_iter, int m, ILU0Preconditioner &M)
+{
+    vector<double> x(n, 0.0);
+    double f_norm = vectorNorm(f);
+    if (f_norm < 1e-16)
+        return x;
 
-// // ---------- GMRES(m) с правым предобуславливанием ----------
-// vector<double> System::solveGMRES(double eps, int max_iter, int m, ILU0Preconditioner &M)
-// {
-//     vector<double> x(n, 0.0);
+    for (int outer = 0; outer < max_iter; ++outer)
+    {
+        // 1. Вычисляем начальную невязку r = f - A*x
+        vector<double> r(n);
+        vector<double> Ax = gm * x;
+        for (int i = 0; i < n; ++i)
+            r[i] = f[i] - Ax[i];
 
-//     double f_norm = vectorNorm(f);
-//     if (f_norm < 1e-16)
-//         return x;
+        double beta = vectorNorm(r);
+        if (beta / f_norm < eps)
+        {
+            cout << "GMRES converged in " << outer << " restart(s)\n";
+            return x;
+        }
 
-//     for (int outer = 0; outer < max_iter; ++outer)
-//     {
-//         // Вычисляем начальную невязку r = f - A*x
-//         vector<double> r(n);
-//         vector<double> Ax = gm * x;
-//         for (int i = 0; i < n; ++i)
-//             r[i] = f[i] - Ax[i];
+        // Подпространство Крылова
+        vector<vector<double>> V(m + 1, vector<double>(n, 0.0));
+        vector<vector<double>> H(m + 1, vector<double>(m, 0.0));
+        vector<double> g(m + 1, 0.0);
+        vector<double> cs(m, 0.0), sn(m, 0.0);
+        vector<double> y(m, 0.0);
 
-//         double beta = vectorNorm(r);
-//         if (beta / f_norm < eps)
-//         {
-//             cout << "GMRES converged in " << outer << " restart(s)\n";
-//             return x;
-//         }
+        for (int i = 0; i < n; ++i)
+            V[0][i] = r[i] / beta;
+        g[0] = beta;
 
-//         // Подпространство Крылова
-//         vector<vector<double>> V(m + 1, vector<double>(n, 0.0));
-//         vector<vector<double>> H(m + 1, vector<double>(m, 0.0));
-//         vector<double> g(m + 1, 0.0);
-//         vector<double> cs(m, 0.0), sn(m, 0.0);
-//         vector<double> y(m, 0.0);
+        int k;
+        for (k = 0; k < m; ++k)
+        {
+            // ✅ ПРАВОЕ ПРЕДОБУСЛАВЛИВАНИЕ: w = A * M^{-1} * V[k]
+            vector<double> z(n);
+            M.solve(V[k], z);          // z = M^{-1} * V[k]
+            vector<double> w = gm * z; // w = A * z
 
-//         // Нормируем начальную невязку
-//         for (int i = 0; i < n; ++i)
-//             V[0][i] = r[i] / beta;
-//         g[0] = beta;
+            // Ортогонализация (модифицированный Грама–Шмидта)
+            for (int j = 0; j <= k; ++j)
+            {
+                H[j][k] = dotProduct(w, V[j]);
+                for (int i = 0; i < n; ++i)
+                    w[i] -= H[j][k] * V[j][i];
+            }
 
-//         int k;
-//         for (k = 0; k < m; ++k)
-//         {
-//             // --- ПРАВЫЙ ПРЕДОБУСЛАВЛИВАТЕЛЬ: v = M^{-1} * (A * V[k])
-//             vector<double> w = gm * V[k]; // w = A * V[k]
-//             vector<double> v(n);
-//             M.solve(w, v); // v = M^{-1} * w
+            H[k + 1][k] = vectorNorm(w);
+            if (H[k + 1][k] > 1e-30)
+            {
+                for (int i = 0; i < n; ++i)
+                    V[k + 1][i] = w[i] / H[k + 1][k];
+            }
+            else
+            {
+                break; // Базис закончился
+            }
 
-//             // Ортогонализация (модифицированный Грама–Шмидта)
-//             for (int j = 0; j <= k; ++j)
-//             {
-//                 H[j][k] = dotProduct(v, V[j]);
-//                 for (int i = 0; i < n; ++i)
-//                     v[i] -= H[j][k] * V[j][i];
-//             }
-//             H[k + 1][k] = vectorNorm(v);
-//             if (H[k + 1][k] > 1e-30)
-//             {
-//                 for (int i = 0; i < n; ++i)
-//                     V[k + 1][i] = v[i] / H[k + 1][k];
-//             }
-//             else
-//                 break;
+            // Применяем накопленные вращения Гивенса
+            for (int j = 0; j < k; ++j)
+            {
+                double temp = cs[j] * H[j][k] + sn[j] * H[j + 1][k];
+                H[j + 1][k] = -sn[j] * H[j][k] + cs[j] * H[j + 1][k];
+                H[j][k] = temp;
+            }
 
-//             // Применяем накопленные вращения Гивенса
-//             for (int j = 0; j < k; ++j)
-//             {
-//                 double temp = cs[j] * H[j][k] + sn[j] * H[j + 1][k];
-//                 H[j + 1][k] = -sn[j] * H[j][k] + cs[j] * H[j + 1][k];
-//                 H[j][k] = temp;
-//             }
-//             // Новое вращение
-//             double h_kk = H[k][k];
-//             double h_k1k = H[k + 1][k];
-//             double rho = sqrt(h_kk * h_kk + h_k1k * h_k1k);
-//             if (rho > 1e-30)
-//             {
-//                 cs[k] = h_kk / rho;
-//                 sn[k] = h_k1k / rho;
-//             }
-//             else
-//             {
-//                 cs[k] = 1.0;
-//                 sn[k] = 0.0;
-//             }
-//             H[k][k] = cs[k] * h_kk + sn[k] * h_k1k;
-//             H[k + 1][k] = 0.0;
-//             double gk = g[k];
-//             double gk1 = g[k + 1];
-//             g[k] = cs[k] * gk + sn[k] * gk1;
-//             g[k + 1] = -sn[k] * gk + cs[k] * gk1;
+            // Новое вращение
+            double h_kk = H[k][k];
+            double h_k1k = H[k + 1][k];
+            double rho = sqrt(h_kk * h_kk + h_k1k * h_k1k);
+            if (rho > 1e-30)
+            {
+                cs[k] = h_kk / rho;
+                sn[k] = h_k1k / rho;
+            }
+            else
+            {
+                cs[k] = 1.0;
+                sn[k] = 0.0;
+            }
 
-//             if (fabs(g[k + 1]) / f_norm < eps)
-//             {
-//                 k++;
-//                 break;
-//             }
-//         }
+            H[k][k] = cs[k] * h_kk + sn[k] * h_k1k;
+            H[k + 1][k] = 0.0;
 
-//         // Решаем верхнетреугольную H(0:k,0:k) * y = g(0:k)
-//         for (int i = k - 1; i >= 0; --i)
-//         {
-//             y[i] = g[i];
-//             for (int j = i + 1; j < k; ++j)
-//                 y[i] -= H[i][j] * y[j];
-//             y[i] /= (fabs(H[i][i]) > 1e-30) ? H[i][i] : 1.0;
-//         }
+            double gk = g[k];
+            double gk1 = g[k + 1];
+            g[k] = cs[k] * gk + sn[k] * gk1;
+            g[k + 1] = -sn[k] * gk + cs[k] * gk1;
 
-//         // Обновление решения с применением предобуславливателя:
-//         // correction = V * y
-//         vector<double> correction(n, 0.0);
-//         for (int i = 0; i < k; ++i)
-//             for (int j = 0; j < n; ++j)
-//                 correction[j] += y[i] * V[i][j];
-//         // delta_x = M^{-1} * correction
-//         vector<double> delta_x(n);
-//         M.solve(correction, delta_x);
-//         for (int j = 0; j < n; ++j)
-//             x[j] += delta_x[j];
+            if (fabs(g[k + 1]) / f_norm < eps)
+            {
+                k++;
+                break;
+            }
+        }
 
-//         // Фактическая невязка (для контроля – можно вычислять редко)
-//         vector<double> new_r = gm * x;
-//         for (int i = 0; i < n; ++i)
-//             new_r[i] = f[i] - new_r[i];
-//         double residual = vectorNorm(new_r);
-//         if (residual / f_norm < eps)
-//         {
-//             cout << "GMRES converged after " << outer + 1 << " restart(s)\n";
-//             return x;
-//         }
-//     }
-//     cerr << "GMRES did not converge\n";
-//     return x;
-// }
+        // Решаем верхнетреугольную H(0:k,0:k) * y = g(0:k)
+        for (int i = k - 1; i >= 0; --i)
+        {
+            y[i] = g[i];
+            for (int j = i + 1; j < k; ++j)
+                y[i] -= H[i][j] * y[j];
+            y[i] /= (fabs(H[i][i]) > 1e-30) ? H[i][i] : 1.0;
+        }
+
+        // ✅ Обновление решения с учетом правого предобуславливателя:
+        // x_new = x_old + M^{-1} * V * y
+        vector<double> correction(n, 0.0);
+        for (int i = 0; i < k; ++i)
+            for (int j = 0; j < n; ++j)
+                correction[j] += y[i] * V[i][j];
+
+        vector<double> delta_x(n);
+        M.solve(correction, delta_x); // delta_x = M^{-1} * correction
+
+        for (int j = 0; j < n; ++j)
+            x[j] += delta_x[j];
+
+        // Вычисляем фактическую невязку для контроля
+        vector<double> new_r = gm * x;
+        for (int i = 0; i < n; ++i)
+            new_r[i] = f[i] - new_r[i];
+
+        double residual = vectorNorm(new_r);
+        if (residual / f_norm < eps)
+        {
+            cout << "GMRES converged after " << outer + 1 << " restart(s)\n";
+            return x;
+        }
+    }
+    cerr << "GMRES did not converge\n";
+    return x;
+}
+
 vector<double> System::solveGMRES(double eps, int max_iter, int restart)
 {
     // Проверка на пустую правую часть

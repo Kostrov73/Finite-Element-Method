@@ -72,22 +72,18 @@ public:
         // 1. Собираем матрицу жёсткости (без массовой)
         // GlobalMatrix M(grid);
         // M.assembleGlobalMass(grid, t);
-        // M.print();
         gm.assembleGlobalStiffness(grid, t); // собирает K (конвекция + диффузия + внутренние грани)
 
         // 2. Собираем правую часть (источники)
         f = assembleGlobalForce(grid, t);
 
-        // printGlobalMatrix();
         // 3. Добавляем вклады от внешних граней (граничные условия Дирихле)
         accountingConditions(grid, t); // модифицирует gm и f
 
-        // printGlobalMatrix();
         // 4. Решаем систему
-        // solution = solveCGM(1e-12, 10000);
-
-        // ILU0Preconditioner precon(gm); // строит ILU0-разложение
-        solution = solveGMRES(1e-15, 1000, 30);
+        ILU0Preconditioner precon(gm); // строит ILU0-разложение
+        cout << "Sonlving..." << endl;
+        solution = solveGMRES(1e-14, 1000, 20);
     }
 
     void outputSolutionInFile(const string &filename)
@@ -98,7 +94,7 @@ public:
             throw runtime_error("Не удалось создать файл: " + filename);
         }
         for (double i : solution)
-            out << setprecision(15) << i << endl;
+            out << setprecision(14) << i << endl;
     }
 
     void printRightPart()
@@ -117,7 +113,7 @@ public:
     void printSolution()
     {
         for (auto i : solution)
-            cout << setprecision(15) << i << " ";
+            cout << setprecision(14) << i << " ";
         cout << endl;
     }
 

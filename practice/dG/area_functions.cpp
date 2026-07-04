@@ -9,7 +9,8 @@ using namespace std;
 
 double true_function(double x, double t)
 {
-    return 1.0;
+    return x * (1 - x);
+    // return x * x * x;
 }
 
 vector<double> u_0(const Grid &grid, double t0)
@@ -24,19 +25,40 @@ vector<double> u_0(const Grid &grid, double t0)
 
 double right_part(double x, double t)
 {
-    // f Formula:
-    return 0.0;
+    return 2.0;
 }
 
 double lambda(int i, double t)
 {
+    // return 0.0;
+    return 1.0;
+
+
+    // switch (i)
+    // {
+    // case 1:
+    //     return 1.0;
+    // default:
+    //     return 7.0;
+    // }
+}
+
+double v(double x)
+{
+    // return 1.0;
     return 0.0;
-    switch (i)
+}
+
+double g(int idx, double x, double t)
+{
+    switch (idx)
     {
     case 1:
         return 0.0;
+    case 2:
+        return 0.0;
     default:
-        return 7.0;
+        return 0;
     }
 }
 
@@ -57,23 +79,6 @@ double sigma(int i, double t)
     }
 }
 
-double v(double x)
-{
-    return 1.0;
-}
-
-double g(int idx, double x, double t)
-{
-    switch (idx)
-    {
-    case 1:
-        return 1.0;
-    case 2:
-        return 1.0;
-    default:
-        return 0;
-    }
-}
 
 double teta(int idx, double x, double t)
 {

@@ -50,7 +50,8 @@ public:
 
         GlobalMatrix M(gr), K(gr);
         M.assembleGlobalMass(gr, t_curr);
-        K.assembleGlobalStiffness(gr, t_curr);
+        K.assembleConvectionMatrix(gr, t_curr);
+        K.assembleDeffusionMatrix(gr, t_curr);
 
         gm = M + (dt / 2.0) * K;             // левая часть
         GlobalMatrix B = M - (dt / 2.0) * K; // часть правой части
@@ -72,7 +73,8 @@ public:
         // 1. Собираем матрицу жёсткости (без массовой)
         // GlobalMatrix M(grid);
         // M.assembleGlobalMass(grid, t);
-        gm.assembleGlobalStiffness(grid, t); // собирает K (конвекция + диффузия + внутренние грани)
+        gm.assembleConvectionMatrix(grid, t);
+        gm.assembleDeffusionMatrix(grid, t);
 
         // 2. Собираем правую часть (источники)
         f = assembleGlobalForce(grid, t);
@@ -83,7 +85,7 @@ public:
         // 4. Решаем систему
         ILU0Preconditioner precon(gm); // строит ILU0-разложение
         cout << "Sonlving..." << endl;
-        solution = solveGMRES(1e-14, 1000, 20);
+        solution = solveGMRES(1e-14, 1000, 20, precon);
     }
 
     void outputSolutionInFile(const string &filename)
@@ -117,36 +119,56 @@ public:
         cout << endl;
     }
 
-    // void printSolutionWithError(const Grid &grid)
-    // {
-    //     cout << "SOLUTION" << endl;
-    //     cout << setw(2) << "Node"
-    //          << setw(15) << "Numerical" << setw(15) << "Analytical"
-    //          << setw(10) << "Error" << endl;
-    //     cout << string(70, '-') << endl;
+    void printSolutionWithError(const Grid &grid, double t)
+    {
+        cout << "SOLUTION (DG method)" << endl;
+        cout << string(85, '=') << endl;
+        cout << setw(6) << "DOF"
+             << setw(12) << "x"
+             << setw(15) << "Numerical"
+             << setw(15) << "Analytical"
+             << setw(15) << "Error" << endl;
+        cout << string(85, '-') << endl;
 
-    //     for (int i = 0; i < solution.size(); i++)
-    //     {
-    //         const Node &n = grid.nodes[i];
-    //         double AS = true_function(n.get_coordinate());
-    //         double error = fabs(solution[i] - AS);
+        set<int> printed_dofs;
 
-    //         if (error <= 1e-14)
-    //             error = 0;
+        for (const auto &elem : grid.elements)
+        {
+            auto dof_indices = elem.get_global_dof();
+            auto node_indices = elem.get_node_indices();
+            int p = elem.get_order();
 
-    //         cout << fixed << setw(4) << i << " &"
-    //              << setw(10) << setprecision(3) << solution[i] << " &"
-    //              << setw(15) << AS << " &";
+            // Для P2 узлов 3: левый, средний, правый
+            for (int i = 0; i < p; ++i)
+            {
+                int dof = dof_indices[i];
 
-    //         char a = 92;
-    //         if (error == 0)
-    //             cout << COLOR_GREEN << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
-    //         else
-    //         {
-    //             cout << COLOR_RED << setw(15) << scientific << setprecision(2) << error << COLOR_RESET << endl;
-    //         }
-    //     }
-    // }
+                // Если уже выводили этот DOF (например, на границах элементов в непрерывной аппроксимации), пропускаем
+                // Но в DG DOF уникальны для каждого элемента, поэтому дублей быть не должно, если сетка корректна.
+                if (printed_dofs.count(dof))
+                    continue;
+                printed_dofs.insert(dof);
+
+                // ВАЖНО: Берем координату i-го узла ИМЕННО ЭТОГО элемента
+                double x = grid.nodes[node_indices[i]].get_coordinate();
+
+                double num_sol = solution[dof];
+                double ana_sol = true_function(x, t);
+                double error = fabs(num_sol - ana_sol);
+
+                cout << setw(6) << dof
+                     << setw(12) << setprecision(4) << x
+                     << setw(15) << setprecision(8) << num_sol
+                     << setw(15) << setprecision(8) << ana_sol;
+
+                if (error <= 1e-14)
+                    cout << setw(15) << COLOR_GREEN << scientific << setprecision(2) << 0.0 << COLOR_RESET << endl;
+                else
+                    cout << setw(15) << COLOR_RED << scientific << setprecision(2) << error << COLOR_RESET << endl;
+            }
+        }
+        cout << string(85, '=') << endl;
+    }
 
     // double compute_l2_error(const Grid &grid) const
     // {
@@ -475,36 +497,69 @@ public:
             }
             else
             {
-                // Узел не на границе элемента – такого быть не должно
                 continue;
             }
 
             double v_face = v(coord);
             double vn = v_face * n_face; // v * n
             int p = elem->get_order();
+            double h = elem->computeJacobi(grid.nodes);
 
-            // 3. Если поток входит (vn < 0), добавляем вклад в правую часть
-
-            if (vn < 0) // Входящий поток (левая граница, n_face = -1)
+            // 3. КОНВЕКЦИЯ: Если поток входит (vn < 0), добавляем вклад
+            if (std::abs(v_face) > 1e-15 && vn < 0) // Входящий поток
             {
                 double g_val = g(area, coord, t);
                 LocalMatrix block(p + 1, p + 1);
 
                 for (int i = 0; i <= p; ++i)
                 {
-                    double phi_i = elem->value_of_i_func(i, xi_face); // xi_face = 0.0
+                    double phi_i = elem->value_of_i_func(i, xi_face);
                     int dof = elem->get_global_dof()[i];
 
-                    // 1. Вклад в правую часть (все верно)
+                    // Вклад в правую часть
                     f[dof] += -vn * g_val * phi_i;
 
-                    // 2. Вклад в матрицу от физического потока на границе
-                    // Для левой границы vn = -1, поэтому -vn = +1.
-                    // Это добавит +1.0 в позицию (0, 0) самого первого элемента!
+                    // Вклад в матрицу
                     for (int j = 0; j <= p; ++j)
                     {
                         double phi_j = elem->value_of_i_func(j, xi_face);
                         block[i][j] = -vn * phi_j * phi_i;
+                    }
+                }
+                gm.add_local_matrix(block, elem->get_global_dof(), 1.0);
+            }
+
+            // 4. ДИФФУЗИЯ: SIPG Dirichlet граничные условия
+            double lambda_val = lambda(elem->get_area(), t);
+            if (std::abs(lambda_val) > 1e-15)
+            {
+                double g_val = g(area, coord, t);
+
+                // Параметр штрафа для SIPG
+                double sigma_penalty = 2.0 * (p + 1) * (p + 1);
+                double penalty_factor = sigma_penalty / h;
+
+                LocalMatrix block(p + 1, p + 1);
+
+                for (int i = 0; i <= p; ++i)
+                {
+                    double phi_i = elem->value_of_i_func(i, xi_face);
+                    double dphi_i_dxi = elem->grad_of_i_func(i, xi_face);
+                    double dphi_i_dn = n_face * dphi_i_dxi / h; // производная по нормали
+                    int dof_i = elem->get_global_dof()[i];
+
+                    // Вклад в правую часть от SIPG Dirichlet
+                    f[dof_i] += -lambda_val * dphi_i_dn * g_val + penalty_factor * g_val * phi_i;
+
+                    // Вклад в матрицу от SIPG
+                    for (int j = 0; j <= p; ++j)
+                    {
+                        double phi_j = elem->value_of_i_func(j, xi_face);
+                        double dphi_j_dxi = elem->grad_of_i_func(j, xi_face);
+                        double dphi_j_dn = n_face * dphi_j_dxi / h;
+
+                        // Consistency + Symmetry + Penalty
+                        block[i][j] = -lambda_val * dphi_j_dn * phi_i - lambda_val * dphi_i_dn * phi_j + penalty_factor * phi_j * phi_i;
                     }
                 }
                 gm.add_local_matrix(block, elem->get_global_dof(), 1.0);

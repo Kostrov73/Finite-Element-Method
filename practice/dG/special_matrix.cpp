@@ -95,7 +95,7 @@ public:
         }
     }
 
-    // Заполнение матрицы диффузии для dG
+    // Заполнение матрицы конвекции для dG
     void fillConvectionVolume(const Grid &grid, const function<double(double)> &v)
     {
         const Element &elem = grid.elements[index];
@@ -106,7 +106,7 @@ public:
 
         double detJ = elem.computeJacobi(grid.nodes);
         int p = elem.get_order();
-        auto [gauss_points, weights] = getGaussLegendrePoints(p + 2);
+        auto [gauss_points, weights] = getGaussLegendrePoints(p + 3);
 
         for (int q = 0; q < (int)gauss_points.size(); ++q)
         {
@@ -357,100 +357,145 @@ public:
         }
     }
 
-    void assembleGlobalStiffness(const Grid &grid, double t, double scalar = 1.0)
+    // Матрица конвекции (первая производная): ∫ v φ_i φ_{j,x} dx + upwind потоки
+    void assembleConvectionMatrix(const Grid &grid, double t, double scalar = 1.0)
     {
-        Element element;
-        double lambda_value;
+        // 1. Объёмные интегралы конвекции
         for (int i = 0; i < grid.get_num_elements(); i++)
         {
-            element = grid.elements[i];
+            Element element = grid.elements[i];
+            int nbf = element.get_order() + 1;
+            LocalMatrix lm(i, nbf);
+            lm.zero();
+            lm.fillConvectionVolume(grid, v);
+            this->add_local_matrix(lm, element.get_global_dof(), scalar);
+        }
+
+        // 2. Upwind потоки на внутренних гранях
+        for (int i = 0; i < grid.elements.size() - 1; ++i)
+        {
+            const Element &L = grid.elements[i];
+            const Element &R = grid.elements[i + 1];
+            auto node_indices = L.get_node_indices();
+            double x_face = grid.nodes[node_indices[1]].get_coordinate();
+            double v_face = v(x_face);
+
+            if (std::abs(v_face) < 1e-15)
+                continue;
+
+            int pL = L.get_order(), pR = R.get_order();
+
+            Matrix block_LL(pL + 1, pL + 1);
+            Matrix block_RR(pR + 1, pR + 1);
+            Matrix block_RL(pR + 1, pL + 1);
+            Matrix block_LR(pL + 1, pR + 1);
+
+            if (v_face > 0)
+            {
+                for (int r = 0; r <= pR; ++r)
+                {
+                    double phi_rR = R.value_of_i_func(r, 0.0);
+                    for (int c = 0; c <= pR; ++c)
+                        block_RR[r][c] += v_face * R.value_of_i_func(c, 0.0) * phi_rR;
+                    for (int c = 0; c <= pL; ++c)
+                        block_RL[r][c] -= v_face * L.value_of_i_func(c, 1.0) * phi_rR;
+                }
+            }
+            else
+            {
+                for (int r = 0; r <= pL; ++r)
+                {
+                    double phi_rL = L.value_of_i_func(r, 1.0);
+                    for (int c = 0; c <= pL; ++c)
+                        block_LL[r][c] -= v_face * L.value_of_i_func(c, 1.0) * phi_rL;
+                    for (int c = 0; c <= pR; ++c)
+                        block_LR[r][c] += v_face * R.value_of_i_func(c, 0.0) * phi_rL;
+                }
+            }
+
+            add_block(block_LL, L.get_global_dof(), L.get_global_dof(), scalar);
+            add_block(block_RR, R.get_global_dof(), R.get_global_dof(), scalar);
+            add_block(block_RL, R.get_global_dof(), L.get_global_dof(), scalar);
+            add_block(block_LR, L.get_global_dof(), R.get_global_dof(), scalar);
+        }
+    }
+
+    // Матрица жёсткости (вторая производная): ∫ λ φ_{i,x} φ_{j,x} dx + SIPG
+    void assembleDeffusionMatrix(const Grid &grid, double t, double scalar = 1.0)
+    {
+        // 1. Объёмные интегралы диффузии
+        for (int i = 0; i < grid.get_num_elements(); i++)
+        {
+            Element element = grid.elements[i];
+            double lambda_value = lambda(element.get_area(), t);
+            if (std::abs(lambda_value) < 1e-15)
+                continue;
 
             int nbf = element.get_order() + 1;
             LocalMatrix lm(i, nbf);
             lm.zero();
-
-            lm.fillConvectionVolume(grid, v);
-            double lambda_value = lambda(element.get_area(), t);
-            if (std::abs(lambda_value) > 1e-15)
-            {
-                lm.fillDiffusionVolume(grid, lambda_value);
-            }
-
+            lm.fillDiffusionVolume(grid, lambda_value);
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
+
+        // 2. SIPG слагаемые на внутренних гранях
         for (int i = 0; i < grid.elements.size() - 1; ++i)
         {
             const Element &L = grid.elements[i];
             const Element &R = grid.elements[i + 1];
 
-            auto node_indices = L.get_node_indices();
-            double x_face = grid.nodes[node_indices[1]].get_coordinate();
+            int pL = L.get_order(), pR = R.get_order();
+            double hL = L.computeJacobi(grid.nodes);
+            double hR = R.computeJacobi(grid.nodes);
+            double h_avg = 0.5 * (hL + hR);
+            double lambda_L = lambda(L.get_area(), t);
+            double lambda_R = lambda(R.get_area(), t);
 
-            double v_face = v(x_face);
-            if (std::abs(v_face) < 1e-15)
+            if (std::abs(lambda_L) < 1e-15 && std::abs(lambda_R) < 1e-15)
                 continue;
 
-            int pL = L.get_order(), pR = R.get_order();
-            // Создаём матрицы блоков (заполняем значениями на грани)
+            int p_max = std::max(pL, pR);
+            double sigma_penalty = 2.0 * (p_max + 1) * (p_max + 1);
+            double penalty_factor = sigma_penalty / h_avg;
 
-            if (v_face > 0)
+            vector<double> phi_L_right(pL + 1), dphi_L_right(pL + 1);
+            vector<double> phi_R_left(pR + 1), dphi_R_left(pR + 1);
+            for (int k = 0; k <= pL; ++k)
             {
-                // Блок R-R (локальный для R на левой границе)
-                Matrix block_RR(pR + 1, pR + 1);
-                for (int r = 0; r <= pR; ++r)
-                {
-                    double phi_rR = R.value_of_i_func(r, 0.0);
-                    for (int c = 0; c <= pR; ++c)
-                    {
-                        double phi_cR = R.value_of_i_func(c, 0.0);
-                        block_RR[r][c] = phi_cR * phi_rR;
-                    }
-                }
-
-                // Блок R-L (связь R и L на грани)
-                Matrix block_RL(pR + 1, pL + 1);
-                for (int r = 0; r <= pR; ++r)
-                {                                              // r - индекс тестовой функции R
-                    double phi_rR = R.value_of_i_func(r, 0.0); // на левой границе R
-                    for (int c = 0; c <= pL; ++c)
-                    {                                              // c - индекс базисной функции L
-                        double phi_cL = L.value_of_i_func(c, 1.0); // на правой границе L
-                        block_RL[r][c] = phi_cL * phi_rR;
-                    }
-                }
-                add_block(block_RR, R.get_global_dof(), R.get_global_dof(), +v_face);
-                add_block(block_RL, R.get_global_dof(), L.get_global_dof(), -v_face);
+                phi_L_right[k] = L.value_of_i_func(k, 1.0);
+                dphi_L_right[k] = L.grad_of_i_func(k, 1.0) / hL;
             }
-            else
+            for (int k = 0; k <= pR; ++k)
             {
-
-                // Блок L-L (локальный для L на правой границе)
-                Matrix block_LL(pL + 1, pL + 1);
-                for (int r = 0; r <= pL; ++r)
-                {                                              // r - индекс тестовой функции L
-                    double phi_rL = L.value_of_i_func(r, 1.0); // на правой границе
-                    for (int c = 0; c <= pL; ++c)
-                    { // c - индекс базисной функции L
-                        double phi_cL = L.value_of_i_func(c, 1.0);
-                        block_LL[r][c] = phi_cL * phi_rL;
-                    }
-                }
-
-                // Блок L-R (связь L и R на грани)
-                Matrix block_LR(pL + 1, pR + 1);
-                for (int r = 0; r <= pL; ++r)
-                {                                              // r - индекс тестовой функции L
-                    double phi_rL = L.value_of_i_func(r, 1.0); // на правой границе L
-                    for (int c = 0; c <= pR; ++c)
-                    {                                              // c - индекс базисной функции R
-                        double phi_cR = R.value_of_i_func(c, 0.0); // на левой границе R
-                        block_LR[r][c] = phi_cR * phi_rL;
-                    }
-                }
-
-                add_block(block_LL, L.get_global_dof(), L.get_global_dof(), -v_face);
-                add_block(block_LR, L.get_global_dof(), R.get_global_dof(), +v_face);
+                phi_R_left[k] = R.value_of_i_func(k, 0.0);
+                dphi_R_left[k] = R.grad_of_i_func(k, 0.0) / hR;
             }
+
+            Matrix block_LL(pL + 1, pL + 1);
+            Matrix block_RR(pR + 1, pR + 1);
+            Matrix block_RL(pR + 1, pL + 1);
+            Matrix block_LR(pL + 1, pR + 1);
+
+            for (int r = 0; r <= pL; ++r)
+                for (int c = 0; c <= pL; ++c)
+                    block_LL[r][c] += -0.5 * lambda_L * dphi_L_right[c] * phi_L_right[r] - 0.5 * lambda_L * dphi_L_right[r] * phi_L_right[c] - penalty_factor * phi_L_right[c] * phi_L_right[r];
+
+            for (int r = 0; r <= pR; ++r)
+                for (int c = 0; c <= pR; ++c)
+                    block_RR[r][c] += 0.5 * lambda_R * dphi_R_left[c] * phi_R_left[r] + 0.5 * lambda_R * dphi_R_left[r] * phi_R_left[c] - penalty_factor * phi_R_left[c] * phi_R_left[r];
+
+            for (int r = 0; r <= pR; ++r)
+                for (int c = 0; c <= pL; ++c)
+                    block_RL[r][c] += 0.5 * lambda_L * dphi_L_right[c] * phi_R_left[r] - 0.5 * lambda_L * dphi_R_left[r] * phi_L_right[c] + penalty_factor * phi_L_right[c] * phi_R_left[r];
+
+            for (int r = 0; r <= pL; ++r)
+                for (int c = 0; c <= pR; ++c)
+                    block_LR[r][c] += -0.5 * lambda_R * dphi_R_left[c] * phi_L_right[r] + 0.5 * lambda_R * dphi_L_right[r] * phi_R_left[c] + penalty_factor * phi_R_left[c] * phi_L_right[r];
+
+            add_block(block_LL, L.get_global_dof(), L.get_global_dof(), scalar);
+            add_block(block_RR, R.get_global_dof(), R.get_global_dof(), scalar);
+            add_block(block_RL, R.get_global_dof(), L.get_global_dof(), scalar);
+            add_block(block_LR, L.get_global_dof(), R.get_global_dof(), scalar);
         }
     }
 

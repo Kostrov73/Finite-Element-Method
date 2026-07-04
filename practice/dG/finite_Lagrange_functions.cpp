@@ -35,16 +35,33 @@ public:
 
     double derivative(double x) const
     {
-        double Li = value(x);
-        double sum = 0.0;
+        // Правильная формула для производной полинома Лагранжа:
+        // L_i'(x) = sum_{j != i} [ 1/(x_i - x_j) * prod_{k != i, k != j} (x - x_k)/(x_i - x_k) ]
+
+        double xi = static_cast<double>(local_index_) / p_;
+        double result = 0.0;
+
         for (int j = 0; j <= p_; ++j)
         {
             if (j == local_index_)
                 continue;
+
             double xj = static_cast<double>(j) / p_;
-            sum += 1.0 / (x - xj);
+            double term = 1.0 / (xi - xj);
+
+            // Вычисляем произведение prod_{k != i, k != j} (x - x_k)/(x_i - x_k)
+            for (int k = 0; k <= p_; ++k)
+            {
+                if (k == local_index_ || k == j)
+                    continue;
+                double xk = static_cast<double>(k) / p_;
+                term *= (x - xk) / (xi - xk);
+            }
+
+            result += term;
         }
-        return Li * sum;
+
+        return result;
     }
 
     void set_global_index(int gi) { global_index_ = gi; }

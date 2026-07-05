@@ -138,24 +138,31 @@ public:
             auto node_indices = elem.get_node_indices();
             int p = elem.get_order();
 
-            // Для P2 узлов 3: левый, средний, правый
-            for (int i = 0; i < p; ++i)
+            // ✅ Правильное вычисление координат через отображение xi -> x
+            double x_left = grid.nodes[node_indices[0]].get_coordinate();
+            double h = elem.computeJacobi(grid.nodes);
+
+            for (int i = 0; i <= p; ++i)
             {
                 int dof = dof_indices[i];
 
-                // Если уже выводили этот DOF (например, на границах элементов в непрерывной аппроксимации), пропускаем
-                // Но в DG DOF уникальны для каждого элемента, поэтому дублей быть не должно, если сетка корректна.
+                // Пропускаем, если уже выводили этот DOF
                 if (printed_dofs.count(dof))
                     continue;
                 printed_dofs.insert(dof);
 
-                // ВАЖНО: Берем координату i-го узла ИМЕННО ЭТОГО элемента
-                double x = grid.nodes[node_indices[i]].get_coordinate();
+                // ✅ Локальная координата i-го узла базиса Лагранжа
+                double xi = static_cast<double>(i) / p;
 
+                // ✅ Физическая координата через отображение
+                double x = x_left + xi * h;
+
+                // Численное и аналитическое решения
                 double num_sol = solution[dof];
                 double ana_sol = true_function(x, t);
                 double error = fabs(num_sol - ana_sol);
 
+                // Форматированный вывод
                 cout << setw(6) << dof
                      << setw(12) << setprecision(4) << x
                      << setw(15) << setprecision(8) << num_sol

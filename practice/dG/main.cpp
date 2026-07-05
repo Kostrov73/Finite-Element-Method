@@ -21,7 +21,7 @@ int main()
     cout << endl;
     s.printSolution();
     cout << endl;
-    // s.printSolutionWithError(gr, 0.0);
+    s.printSolutionWithError(gr, 0.0);
 
     // TimeSeries ts(0.0, 1.0, 5);
     // ts.solve(gr);

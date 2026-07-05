@@ -2,7 +2,7 @@
 #include <iostream>
 #include <vector>
 
-#include "system.cpp"
+#include "system_solver.cpp"
 #include "area_functions.cpp"
 
 using namespace std;
@@ -79,7 +79,12 @@ public:
         for (vector<double> i : solutions)
         {
             for (double j : i)
-                cout << j << " ";
+            {
+                if (j <= 1e-14)
+                    cout << 0.0 << " ";
+                else
+                    cout << j << " ";
+            }
             cout << endl;
         }
     }

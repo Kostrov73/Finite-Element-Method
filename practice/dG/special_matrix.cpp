@@ -357,7 +357,7 @@ public:
         }
     }
 
-    // Матрица конвекции (первая производная): ∫ v φ_i φ_{j,x} dx + upwind потоки
+    // Матрица конвекции (первая производная) + upwind потоки
     void assembleConvectionMatrix(const Grid &grid, double t, double scalar = 1.0)
     {
         // 1. Объёмные интегралы конвекции
@@ -420,7 +420,7 @@ public:
         }
     }
 
-    // Матрица жёсткости (вторая производная): ∫ λ φ_{i,x} φ_{j,x} dx + SIPG
+    // Матрица жёсткости (вторая производная) + SIPG
     void assembleDeffusionMatrix(const Grid &grid, double t, double scalar = 1.0)
     {
         // 1. Объёмные интегралы диффузии
@@ -522,7 +522,6 @@ public:
     void assemblePureMass(const Grid &grid, double t, double scalar = 1.0)
     {
         Element element;
-        double sigma_value;
         for (int i = 0; i < grid.get_num_elements(); i++)
         {
             element = grid.elements[i];
@@ -531,7 +530,7 @@ public:
             LocalMatrix lm(i, nbf);
             lm.zero();
 
-            lm.fillMassMatrix(grid, sigma_value);
+            lm.fillMassMatrix(grid, 1.0);
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
     }

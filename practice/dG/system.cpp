@@ -25,27 +25,20 @@ class System
     int n_elem;
 
 public:
-    System(const Grid &gr) : gm(gr), n(gm.get_n()), f(n), solution(n), n_elem(gr.get_num_elements())
-    {
-        // gm.assembleGlobalStiffness(gr, t[0]);
-        // gm.assembleGlobalMass(gr, t[0]);
-        // gm.print();
-        // printRightPart();
-    }
+    System(const Grid &gr) : gm(gr), n(gm.get_n()), f(n), solution(n), n_elem(gr.get_num_elements()) {}
 
     void accountingConditions(const Grid &gr, double t)
     {
         // accountingSecondBoundaryConditions(gr);
         // accountingThirdBoundaryConditions(gr);
         accountingFirstBoundaryConditions(gr, t);
-        // gm.print();
-        // printRightPart();
     }
 
     vector<double> solveStep(const Grid &gr, double t_prev, double t_curr,
                              const vector<double> &u_prev,
                              double tol, int max_iter)
     {
+        fill(f.begin(), f.end(), 0.0);
         double dt = t_curr - t_prev;
 
         GlobalMatrix M(gr), K(gr), R(gr);
@@ -54,19 +47,29 @@ public:
         K.assembleDeffusionMatrix(gr, t_curr);
         R.assembleReactionMass(gr, t_curr);
 
-        gm = M + (dt / 2.0) * K;             // левая часть
-        GlobalMatrix B = M - (dt / 2.0) * K; // часть правой части
+        gm = K;
+        accountingFirstBoundaryConditions(gr, t_curr);
+        gm = gm * (dt / 2.0);
+        GlobalMatrix B = -1 * gm;
+        gm += M + (dt / 2.0) * R; // левая часть
+        B += M - (dt / 2.0) * R;  // часть правой части
 
         vector<double> F_prev = assembleGlobalForce(gr, t_prev);
         vector<double> F_curr = assembleGlobalForce(gr, t_curr);
 
         vector<double> Bu = B * u_prev;
-        for (int i = 0; i < n; ++i)
-            f[i] = Bu[i] + (dt / 2.0) * (F_curr[i] + F_prev[i]);
+        for (int i = 0; i < n; ++i){
+            f[i] *= dt;
+            f[i] += Bu[i] + (dt / 2.0) * (F_curr[i] + F_prev[i]);
+        }
 
-        accountingConditions(gr, t_curr);
+        // accountingConditions(gr, t_curr);
 
-        return solveConjugateGradient(tol, max_iter);
+        ILU0Preconditioner precon(gm); // строим ILU0-разложение
+        cout << "Sonlving..." << endl;
+        solution = solveGMRES(1e-14, 1000, 20, precon);
+
+        return solution;
     }
 
     void solveStationary(const Grid &gr, double t)
@@ -307,6 +310,104 @@ public:
             }
         }
         return return_force;
+    }
+
+    // Применяет SIPG Dirichlet граничные условия к матрице жесткости K и вектору f_bc
+    void applyBoundaryConditionsToStiffness(const Grid &grid, double t,
+                                            GlobalMatrix &K, vector<double> &f_bc)
+    {
+        ifstream in("tests/boundary_conditions_1.txt");
+        if (!in.is_open())
+            return;
+
+        int num_faces, area, node;
+        in >> num_faces;
+
+        for (int face_idx = 0; face_idx < num_faces; ++face_idx)
+        {
+            in >> node >> area;
+            double coord = grid.nodes[node].get_coordinate();
+
+            // Найти элемент
+            const Element *elem = nullptr;
+            for (const auto &e : grid.elements)
+            {
+                auto nodes = e.get_node_indices();
+                if (find(nodes.begin(), nodes.end(), node) != nodes.end())
+                {
+                    elem = &e;
+                    break;
+                }
+            }
+            if (!elem)
+                continue;
+
+            double xi_face = (area == 1) ? 0.0 : 1.0;
+            double n_face = (area == 1) ? -1.0 : 1.0;
+
+            int p = elem->get_order();
+            double h = elem->computeJacobi(grid.nodes);
+            double lambda_val = lambda(elem->get_area(), t);
+
+            // SIPG Dirichlet для диффузии
+            if (std::abs(lambda_val) > 1e-15)
+            {
+                double g_val = g(area, coord, t);
+                double sigma_penalty = 2.0 * (p + 1) * (p + 1);
+                double penalty_factor = sigma_penalty / h;
+
+                LocalMatrix block(p + 1, p + 1);
+
+                for (int i = 0; i <= p; ++i)
+                {
+                    double phi_i = elem->value_of_i_func(i, xi_face);
+                    double dphi_i_dxi = elem->grad_of_i_func(i, xi_face);
+                    double dphi_i_dn = n_face * dphi_i_dxi / h;
+                    int dof_i = elem->get_global_dof()[i];
+
+                    // Вклад в правую часть
+                    f_bc[dof_i] += -lambda_val * dphi_i_dn * g_val + penalty_factor * g_val * phi_i;
+
+                    // Вклад в матрицу K
+                    for (int j = 0; j <= p; ++j)
+                    {
+                        double phi_j = elem->value_of_i_func(j, xi_face);
+                        double dphi_j_dxi = elem->grad_of_i_func(j, xi_face);
+                        double dphi_j_dn = n_face * dphi_j_dxi / h;
+
+                        block[i][j] = -lambda_val * dphi_j_dn * phi_i - lambda_val * dphi_i_dn * phi_j + penalty_factor * phi_j * phi_i;
+                    }
+                }
+                K.add_local_matrix(block, elem->get_global_dof(), 1.0);
+            }
+
+            // Upwind для конвекции (входящий поток)
+            double v_face = v(coord);
+            double vn = v_face * n_face;
+
+            if (std::abs(v_face) > 1e-15 && vn < 0)
+            {
+                double g_val = g(area, coord, t);
+                LocalMatrix block(p + 1, p + 1);
+
+                for (int i = 0; i <= p; ++i)
+                {
+                    double phi_i = elem->value_of_i_func(i, xi_face);
+                    int dof_i = elem->get_global_dof()[i];
+
+                    // Вклад в правую часть
+                    f_bc[dof_i] += -vn * g_val * phi_i;
+
+                    // Вклад в матрицу K
+                    for (int j = 0; j <= p; ++j)
+                    {
+                        double phi_j = elem->value_of_i_func(j, xi_face);
+                        block[i][j] = -vn * phi_j * phi_i;
+                    }
+                }
+                K.add_local_matrix(block, elem->get_global_dof(), 1.0);
+            }
+        }
     }
 
     // void accountingThirdBoundaryConditions(const Grid &grid)
@@ -619,7 +720,7 @@ public:
             result += a[i] * b[i];
         return result;
     }
-    
+
     static double vectorNorm(const vector<double> &v)
     {
         return sqrt(dotProduct(v, v));

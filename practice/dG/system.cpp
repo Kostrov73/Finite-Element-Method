@@ -48,10 +48,11 @@ public:
     {
         double dt = t_curr - t_prev;
 
-        GlobalMatrix M(gr), K(gr);
-        M.assembleGlobalMass(gr, t_curr);
+        GlobalMatrix M(gr), K(gr), R(gr);
+        M.assemblePureMass(gr, t_curr);
         K.assembleConvectionMatrix(gr, t_curr);
         K.assembleDeffusionMatrix(gr, t_curr);
+        R.assembleReactionMass(gr, t_curr);
 
         gm = M + (dt / 2.0) * K;             // левая часть
         GlobalMatrix B = M - (dt / 2.0) * K; // часть правой части
@@ -68,22 +69,21 @@ public:
         return solveConjugateGradient(tol, max_iter);
     }
 
-    void solveStationary(const Grid &grid, double t)
+    void solveStationary(const Grid &gr, double t)
     {
-        // 1. Собираем матрицу жёсткости (без массовой)
-        // GlobalMatrix M(grid);
-        // M.assembleGlobalMass(grid, t);
-        gm.assembleConvectionMatrix(grid, t);
-        gm.assembleDeffusionMatrix(grid, t);
+        // 1. Собираем матрицы (конвекция, диффузия, масса)
+        gm.assembleConvectionMatrix(gr, t);
+        gm.assembleDeffusionMatrix(gr, t);
+        gm.assembleReactionMass(gr, t);
 
         // 2. Собираем правую часть (источники)
-        f = assembleGlobalForce(grid, t);
+        f = assembleGlobalForce(gr, t);
 
         // 3. Добавляем вклады от внешних граней (граничные условия Дирихле)
-        accountingConditions(grid, t); // модифицирует gm и f
+        accountingConditions(gr, t); // модифицирует gm и f
 
         // 4. Решаем систему
-        ILU0Preconditioner precon(gm); // строит ILU0-разложение
+        ILU0Preconditioner precon(gm); // строим ILU0-разложение
         cout << "Sonlving..." << endl;
         solution = solveGMRES(1e-14, 1000, 20, precon);
     }
@@ -138,7 +138,7 @@ public:
             auto node_indices = elem.get_node_indices();
             int p = elem.get_order();
 
-            // ✅ Правильное вычисление координат через отображение xi -> x
+            // Вычисление координат через отображение xi -> x
             double x_left = grid.nodes[node_indices[0]].get_coordinate();
             double h = elem.computeJacobi(grid.nodes);
 
@@ -151,10 +151,10 @@ public:
                     continue;
                 printed_dofs.insert(dof);
 
-                // ✅ Локальная координата i-го узла базиса Лагранжа
+                // Локальная координата i-го узла базиса Лагранжа
                 double xi = static_cast<double>(i) / p;
 
-                // ✅ Физическая координата через отображение
+                // Физическая координата через отображение
                 double x = x_left + xi * h;
 
                 // Численное и аналитическое решения
@@ -616,61 +616,13 @@ public:
     {
         double result = 0.0;
         for (size_t i = 0; i < a.size(); ++i)
-        {
             result += a[i] * b[i];
-        }
         return result;
     }
+    
     static double vectorNorm(const vector<double> &v)
     {
         return sqrt(dotProduct(v, v));
-    }
-
-    // Решение СЛАУ методом сопряженных градиентов
-    vector<double> solveConjugateGradient(double eps, int max_iter)
-    {
-        vector<double> x(n, 0.0); // начальное приближение
-        vector<double> r(n), p(n), Ap(n);
-
-        // Вычисляем начальную невязку: r = b - Ax (где b - вектор f)
-        cout << gm.get_n() << " " << x.size() << endl;
-        r = gm * x;
-        for (int i = 0; i < n; i++)
-            r[i] = f[i] - r[i];
-        p = r;
-
-        double r_old = dotProduct(r, r);
-        if (r_old == 0.0)
-            return x;
-
-        for (int iter = 0; iter < max_iter; iter++)
-        {
-            Ap = gm * p;
-            double denom = dotProduct(p, Ap);
-            if (abs(denom) < 1e-16)
-                break; // избегаем деления на 0
-
-            double alpha = r_old / denom;
-            for (int i = 0; i < n; i++)
-                x[i] += alpha * p[i];
-            for (int i = 0; i < n; i++)
-                r[i] -= alpha * Ap[i];
-
-            double r_new = dotProduct(r, r);
-            if (sqrt(r_new) < eps)
-            {
-                cout << "Converged in " << iter + 1 << " iterations\n";
-                return x;
-            }
-
-            double beta = r_new / r_old;
-            for (int i = 0; i < n; i++)
-                p[i] = r[i] + beta * p[i];
-            r_old = r_new;
-        }
-
-        cout << "Did not converge in " << max_iter << " iterations\n";
-        return x;
     }
 
     vector<double> solveGMRES(double eps, int max_iter, int m);

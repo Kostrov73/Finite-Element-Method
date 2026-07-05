@@ -25,7 +25,7 @@ vector<double> u_0(const Grid &grid, double t0)
 
 double right_part(double x, double t)
 {
-    return 2.0;
+    return 2.0 + x - x * x;
 }
 
 double lambda(int i, double t)
@@ -62,22 +62,23 @@ double g(int idx, double x, double t)
     }
 }
 
+double sigma(int i, double t)
+{
+    return 1.0;
+    // switch (i)
+    // {
+    // case 1:
+    //     return 0.0;
+    // default:
+    //     return 7.0;
+    // }
+}
+
 // double gamma(int i, double t)
 // {
 //     return 7;
 // }
 
-double sigma(int i, double t)
-{
-    return 0.0;
-    switch (i)
-    {
-    case 1:
-        return 0.0;
-    default:
-        return 7.0;
-    }
-}
 
 
 double teta(int idx, double x, double t)

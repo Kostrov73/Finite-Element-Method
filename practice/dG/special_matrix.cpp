@@ -499,7 +499,7 @@ public:
         }
     }
 
-    void assembleGlobalMass(const Grid &grid, double t, double scalar = 1.0)
+    void assembleReactionMass(const Grid &grid, double t, double scalar = 1.0)
     {
         Element element;
         double sigma_value;
@@ -509,6 +509,23 @@ public:
             sigma_value = sigma(element.get_area(), t);
             if (sigma_value == 0.0)
                 continue;
+
+            int nbf = element.get_order() + 1;
+            LocalMatrix lm(i, nbf);
+            lm.zero();
+
+            lm.fillMassMatrix(grid, sigma_value);
+            this->add_local_matrix(lm, element.get_global_dof(), scalar);
+        }
+    }
+
+    void assemblePureMass(const Grid &grid, double t, double scalar = 1.0)
+    {
+        Element element;
+        double sigma_value;
+        for (int i = 0; i < grid.get_num_elements(); i++)
+        {
+            element = grid.elements[i];
 
             int nbf = element.get_order() + 1;
             LocalMatrix lm(i, nbf);

@@ -115,7 +115,7 @@ vector<double> System::solveGMRES(double eps, int max_iter, int m, ILU0Precondit
             y[i] /= (fabs(H[i][i]) > 1e-30) ? H[i][i] : 1.0;
         }
 
-        // ✅ Обновление решения с учетом правого предобуславливателя:
+        // бновление решения с учетом правого предобуславливателя:
         // x_new = x_old + M^{-1} * V * y
         vector<double> correction(n, 0.0);
         for (int i = 0; i < k; ++i)

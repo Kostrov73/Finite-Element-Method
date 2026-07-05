@@ -35,10 +35,9 @@ public:
     }
 
     vector<double> solveStep(const Grid &gr, double t_prev, double t_curr,
-                             const vector<double> &u_prev,
-                             double tol, int max_iter)
+                              const vector<double> &u_prev,
+                              double tol, int max_iter)
     {
-        fill(f.begin(), f.end(), 0.0);
         double dt = t_curr - t_prev;
 
         GlobalMatrix M(gr), K(gr), R(gr);
@@ -47,29 +46,185 @@ public:
         K.assembleDeffusionMatrix(gr, t_curr);
         R.assembleReactionMass(gr, t_curr);
 
-        gm = K;
-        accountingFirstBoundaryConditions(gr, t_curr);
-        gm = gm * (dt / 2.0);
-        GlobalMatrix B = -1 * gm;
-        gm += M + (dt / 2.0) * R; // левая часть
-        B += M - (dt / 2.0) * R;  // часть правой части
+        // 2. Применяем МАТРИЧНЫЕ части ГУ к K (1 раз, т.к. lambda и v константы)
+        applyBoundaryConditionsToMatrix(gr, t_curr, K);
 
+        // 3. Считаем ВЕКТОРНЫЕ части ГУ для t_prev и t_curr (усреднение по Кранку-Николсону)
+        vector<double> f_bc_prev(n, 0.0);
+        vector<double> f_bc_curr(n, 0.0);
+        applyBoundaryConditionsToVector(gr, t_prev, f_bc_prev);
+        applyBoundaryConditionsToVector(gr, t_curr, f_bc_curr);
+
+        // 3. Формируем схему Кранка-Николсон
+        gm = M + (dt / 2.0) * K + (dt / 2.0) * R;             // левая часть
+        GlobalMatrix B = M - (dt / 2.0) * K - (dt / 2.0) * R; // правая часть
+
+        // 4. Собираем источники
         vector<double> F_prev = assembleGlobalForce(gr, t_prev);
         vector<double> F_curr = assembleGlobalForce(gr, t_curr);
 
+        // 5. Формируем итоговую правую часть
         vector<double> Bu = B * u_prev;
-        for (int i = 0; i < n; ++i){
-            f[i] *= dt;
-            f[i] += Bu[i] + (dt / 2.0) * (F_curr[i] + F_prev[i]);
-        }
+        for (int i = 0; i < n; ++i)
+            f[i] = Bu[i] + (dt / 2.0) * (F_curr[i] + F_prev[i] + f_bc_curr[i] + f_bc_prev[i]);
 
-        // accountingConditions(gr, t_curr);
-
-        ILU0Preconditioner precon(gm); // строим ILU0-разложение
-        cout << "Sonlving..." << endl;
-        solution = solveGMRES(1e-14, 1000, 20, precon);
+        // 6. Решаем систему
+        ILU0Preconditioner precon(gm);
+        cout << "Solving..." << endl;
+        solution = solveGMRES(1e-15, 1000, 20, precon);
 
         return solution;
+    }
+
+    // Применяет ТОЛЬКО матричные части SIPG Dirichlet и Upwind к матрице K
+    // (не зависит от g_val, поэтому вызывается 1 раз за шаг)
+    void applyBoundaryConditionsToMatrix(const Grid &grid, double t, GlobalMatrix &K)
+    {
+        ifstream in("tests/boundary_conditions_1.txt");
+        if (!in.is_open())
+            return;
+
+        int num_faces, area, node;
+        in >> num_faces;
+
+        for (int face_idx = 0; face_idx < num_faces; ++face_idx)
+        {
+            in >> node >> area;
+            double coord = grid.nodes[node].get_coordinate();
+
+            const Element *elem = nullptr;
+            for (const auto &e : grid.elements)
+            {
+                auto nodes = e.get_node_indices();
+                if (find(nodes.begin(), nodes.end(), node) != nodes.end())
+                {
+                    elem = &e;
+                    break;
+                }
+            }
+            if (!elem)
+                continue;
+
+            double xi_face = (area == 1) ? 0.0 : 1.0;
+            double n_face = (area == 1) ? -1.0 : 1.0;
+            int p = elem->get_order();
+            double h = elem->computeJacobi(grid.nodes);
+
+            // === ДИФФУЗИЯ: матричная часть SIPG Dirichlet ===
+            double lambda_val = lambda(elem->get_area(), t);
+            if (std::abs(lambda_val) > 1e-15)
+            {
+                double sigma_penalty = 2.0 * (p + 1) * (p + 1);
+                double penalty_factor = sigma_penalty / h;
+                LocalMatrix block(p + 1, p + 1);
+
+                for (int i = 0; i <= p; ++i)
+                {
+                    double phi_i = elem->value_of_i_func(i, xi_face);
+                    double dphi_i_dxi = elem->grad_of_i_func(i, xi_face);
+                    double dphi_i_dn = n_face * dphi_i_dxi / h;
+
+                    for (int j = 0; j <= p; ++j)
+                    {
+                        double phi_j = elem->value_of_i_func(j, xi_face);
+                        double dphi_j_dxi = elem->grad_of_i_func(j, xi_face);
+                        double dphi_j_dn = n_face * dphi_j_dxi / h;
+
+                        // Consistency + Symmetry + Penalty (НЕ зависит от g_val)
+                        block[i][j] = -lambda_val * dphi_j_dn * phi_i - lambda_val * dphi_i_dn * phi_j + penalty_factor * phi_j * phi_i;
+                    }
+                }
+                K.add_local_matrix(block, elem->get_global_dof(), 1.0);
+            }
+
+            // === КОНВЕКЦИЯ: матричная часть Upwind (входящий поток) ===
+            double v_face = v(coord);
+            double vn = v_face * n_face;
+            if (std::abs(v_face) > 1e-15 && vn < 0)
+            {
+                LocalMatrix block(p + 1, p + 1);
+                for (int i = 0; i <= p; ++i)
+                {
+                    double phi_i = elem->value_of_i_func(i, xi_face);
+                    for (int j = 0; j <= p; ++j)
+                    {
+                        double phi_j = elem->value_of_i_func(j, xi_face);
+                        block[i][j] = -vn * phi_j * phi_i; // НЕ зависит от g_val
+                    }
+                }
+                K.add_local_matrix(block, elem->get_global_dof(), 1.0);
+            }
+        }
+    }
+
+    // Применяет ТОЛЬКО векторные части SIPG Dirichlet и Upwind к вектору f_bc
+    // (зависит от g_val, поэтому вызывается для t_prev и t_curr отдельно)
+    void applyBoundaryConditionsToVector(const Grid &grid, double t, vector<double> &f_bc)
+    {
+        ifstream in("tests/boundary_conditions_1.txt");
+        if (!in.is_open())
+            return;
+
+        int num_faces, area, node;
+        in >> num_faces;
+
+        for (int face_idx = 0; face_idx < num_faces; ++face_idx)
+        {
+            in >> node >> area;
+            double coord = grid.nodes[node].get_coordinate();
+
+            const Element *elem = nullptr;
+            for (const auto &e : grid.elements)
+            {
+                auto nodes = e.get_node_indices();
+                if (find(nodes.begin(), nodes.end(), node) != nodes.end())
+                {
+                    elem = &e;
+                    break;
+                }
+            }
+            if (!elem)
+                continue;
+
+            double xi_face = (area == 1) ? 0.0 : 1.0;
+            double n_face = (area == 1) ? -1.0 : 1.0;
+            int p = elem->get_order();
+            double h = elem->computeJacobi(grid.nodes);
+
+            // === ДИФФУЗИЯ: векторная часть SIPG Dirichlet ===
+            double lambda_val = lambda(elem->get_area(), t);
+            if (std::abs(lambda_val) > 1e-15)
+            {
+                double g_val = g(area, coord, t);
+                double sigma_penalty = 2.0 * (p + 1) * (p + 1);
+                double penalty_factor = sigma_penalty / h;
+
+                for (int i = 0; i <= p; ++i)
+                {
+                    double phi_i = elem->value_of_i_func(i, xi_face);
+                    double dphi_i_dxi = elem->grad_of_i_func(i, xi_face);
+                    double dphi_i_dn = n_face * dphi_i_dxi / h;
+                    int dof_i = elem->get_global_dof()[i];
+
+                    // Вклад в правую часть (ЗАВИСИТ от g_val)
+                    f_bc[dof_i] += -lambda_val * dphi_i_dn * g_val + penalty_factor * g_val * phi_i;
+                }
+            }
+
+            // === КОНВЕКЦИЯ: векторная часть Upwind (входящий поток) ===
+            double v_face = v(coord);
+            double vn = v_face * n_face;
+            if (std::abs(v_face) > 1e-15 && vn < 0)
+            {
+                double g_val = g(area, coord, t);
+                for (int i = 0; i <= p; ++i)
+                {
+                    double phi_i = elem->value_of_i_func(i, xi_face);
+                    int dof_i = elem->get_global_dof()[i];
+                    f_bc[dof_i] += -vn * g_val * phi_i; // ЗАВИСИТ от g_val
+                }
+            }
+        }
     }
 
     void solveStationary(const Grid &gr, double t)
@@ -135,6 +290,7 @@ public:
 
         set<int> printed_dofs;
 
+        cout << fixed;
         for (const auto &elem : grid.elements)
         {
             auto dof_indices = elem.get_global_dof();
@@ -175,9 +331,10 @@ public:
                     cout << setw(15) << COLOR_GREEN << scientific << setprecision(2) << 0.0 << COLOR_RESET << endl;
                 else
                     cout << setw(15) << COLOR_RED << scientific << setprecision(2) << error << COLOR_RESET << endl;
+                cout << fixed;
             }
         }
-        cout << string(85, '=') << endl;
+        cout << string(85, '=') << fixed << endl;
     }
 
     // double compute_l2_error(const Grid &grid) const
@@ -310,104 +467,6 @@ public:
             }
         }
         return return_force;
-    }
-
-    // Применяет SIPG Dirichlet граничные условия к матрице жесткости K и вектору f_bc
-    void applyBoundaryConditionsToStiffness(const Grid &grid, double t,
-                                            GlobalMatrix &K, vector<double> &f_bc)
-    {
-        ifstream in("tests/boundary_conditions_1.txt");
-        if (!in.is_open())
-            return;
-
-        int num_faces, area, node;
-        in >> num_faces;
-
-        for (int face_idx = 0; face_idx < num_faces; ++face_idx)
-        {
-            in >> node >> area;
-            double coord = grid.nodes[node].get_coordinate();
-
-            // Найти элемент
-            const Element *elem = nullptr;
-            for (const auto &e : grid.elements)
-            {
-                auto nodes = e.get_node_indices();
-                if (find(nodes.begin(), nodes.end(), node) != nodes.end())
-                {
-                    elem = &e;
-                    break;
-                }
-            }
-            if (!elem)
-                continue;
-
-            double xi_face = (area == 1) ? 0.0 : 1.0;
-            double n_face = (area == 1) ? -1.0 : 1.0;
-
-            int p = elem->get_order();
-            double h = elem->computeJacobi(grid.nodes);
-            double lambda_val = lambda(elem->get_area(), t);
-
-            // SIPG Dirichlet для диффузии
-            if (std::abs(lambda_val) > 1e-15)
-            {
-                double g_val = g(area, coord, t);
-                double sigma_penalty = 2.0 * (p + 1) * (p + 1);
-                double penalty_factor = sigma_penalty / h;
-
-                LocalMatrix block(p + 1, p + 1);
-
-                for (int i = 0; i <= p; ++i)
-                {
-                    double phi_i = elem->value_of_i_func(i, xi_face);
-                    double dphi_i_dxi = elem->grad_of_i_func(i, xi_face);
-                    double dphi_i_dn = n_face * dphi_i_dxi / h;
-                    int dof_i = elem->get_global_dof()[i];
-
-                    // Вклад в правую часть
-                    f_bc[dof_i] += -lambda_val * dphi_i_dn * g_val + penalty_factor * g_val * phi_i;
-
-                    // Вклад в матрицу K
-                    for (int j = 0; j <= p; ++j)
-                    {
-                        double phi_j = elem->value_of_i_func(j, xi_face);
-                        double dphi_j_dxi = elem->grad_of_i_func(j, xi_face);
-                        double dphi_j_dn = n_face * dphi_j_dxi / h;
-
-                        block[i][j] = -lambda_val * dphi_j_dn * phi_i - lambda_val * dphi_i_dn * phi_j + penalty_factor * phi_j * phi_i;
-                    }
-                }
-                K.add_local_matrix(block, elem->get_global_dof(), 1.0);
-            }
-
-            // Upwind для конвекции (входящий поток)
-            double v_face = v(coord);
-            double vn = v_face * n_face;
-
-            if (std::abs(v_face) > 1e-15 && vn < 0)
-            {
-                double g_val = g(area, coord, t);
-                LocalMatrix block(p + 1, p + 1);
-
-                for (int i = 0; i <= p; ++i)
-                {
-                    double phi_i = elem->value_of_i_func(i, xi_face);
-                    int dof_i = elem->get_global_dof()[i];
-
-                    // Вклад в правую часть
-                    f_bc[dof_i] += -vn * g_val * phi_i;
-
-                    // Вклад в матрицу K
-                    for (int j = 0; j <= p; ++j)
-                    {
-                        double phi_j = elem->value_of_i_func(j, xi_face);
-                        block[i][j] = -vn * phi_j * phi_i;
-                    }
-                }
-                K.add_local_matrix(block, elem->get_global_dof(), 1.0);
-            }
-        }
     }
 
     // void accountingThirdBoundaryConditions(const Grid &grid)

@@ -7,6 +7,10 @@
 #include "grid.cpp"
 #include "area_functions.cpp"
 
+
+#define SIPG_PENALTY 2.0
+
+
 using namespace std;
 
 // Возвращает точки и веса квадратуры Гаусса-Лежандра на отрезке [0, 1]
@@ -455,7 +459,7 @@ public:
                 continue;
 
             int p_max = std::max(pL, pR);
-            double sigma_penalty = 2.0 * (p_max + 1) * (p_max + 1);
+            double sigma_penalty = SIPG_PENALTY * (p_max + 1) * (p_max + 1);
             double penalty_factor = sigma_penalty / h_avg;
 
             vector<double> phi_L_right(pL + 1), dphi_L_right(pL + 1);

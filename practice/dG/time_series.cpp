@@ -66,8 +66,9 @@ public:
 
         for (size_t i = 1; i < times.size(); ++i)
         {
-            vector<double> u = system.solveStep(gr, times[i - 1], times[i],
+            vector<double> u = system.solveStepq(gr, times[i - 1], times[i],
                                                 solutions.back(), tol, max_iter);
+            system.printSolutionWithError(gr, times[i]);
             solutions.push_back(u);
         }
     }
@@ -76,6 +77,7 @@ public:
 
     void printSolution()
     {
+        cout << setprecision(8);
         for (vector<double> i : solutions)
         {
             for (double j : i)

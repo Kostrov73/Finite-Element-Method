@@ -9,58 +9,19 @@ using namespace std;
 
 double true_function(double x, double t)
 {
-    // return x * (1 - x);
-    return x * x * x;
-}
-
-vector<double> u_0(const Grid &grid, double t0)
-{
-    // 1. Вычисляем общую размерность матрицы (суммарное количество DOF)
-    int total_dof = 0;
-    for (const auto &elem : grid.elements)
-        total_dof += elem.get_order() + 1; // p+1 степеней свободы на элемент
-
-    vector<double> u0(total_dof, 0.0);
-
-    // 2. Заполняем вектор, вычисляя координаты каждой степени свободы
-    int current_dof = 0;
-    for (const auto &elem : grid.elements)
-    {
-        int p = elem.get_order();
-        auto node_indices = elem.get_node_indices();
-
-        // Физические координаты левой и правой границ элемента
-        double x_left = grid.nodes[node_indices.front()].get_coordinate();
-        double x_right = grid.nodes[node_indices.back()].get_coordinate();
-        double h = x_right - x_left; // длина элемента
-
-        // Перебираем все локальные DOF текущего элемента
-        for (int i = 0; i <= p; ++i)
-        {
-            // Локальная координата i-го узла базиса Лагранжа (от 0 до 1)
-            double xi = static_cast<double>(i) / p;
-
-            // Отображение в физическую координату
-            double x_phys = x_left + xi * h;
-
-            // Вычисляем точное решение в этой точке
-            u0[current_dof] = true_function(x_phys, t0);
-            current_dof++;
-        }
-    }
-
-    return u0;
+    return x * (1 - x) * t;
+    // return x * x * t;
 }
 
 double right_part(double x, double t)
 {
-    // return 2.0 + x * (1 - x) + 1 - 2.0 * x;
-    return -6.0 * x + 3.0 * x * x + x * x * x;
+    // return 2.0 + x * (1 - x) + 1.0 - 2.0 * x;
+    // return -6.0 * x + 3.0 * x * x + x * x * x;
+    return (2.0 + x * (1 - x) + 1.0 - 2.0 * x) * t + x * (1 - x);
 }
 
 double lambda(int i, double t)
 {
-    // return 0.0;
     return 1.0;
 
     // switch (i)
@@ -74,7 +35,6 @@ double lambda(int i, double t)
 
 double v(double x)
 {
-    // return 1.0;
     return 1.0;
 }
 
@@ -90,7 +50,7 @@ double g(int idx, double x, double t)
     case 1:
         return 0.0;
     case 2:
-        return 1.0;
+        return 0.0;
     default:
         return 0;
     }
@@ -147,4 +107,43 @@ double beta(int idx, double x, double t)
     default:
         return 7;
     }
+}
+
+vector<double> u_0(const Grid &grid, double t0)
+{
+    // 1. Вычисляем общую размерность матрицы (суммарное количество DOF)
+    int total_dof = 0;
+    for (const auto &elem : grid.elements)
+        total_dof += elem.get_order() + 1; // p+1 степеней свободы на элемент
+
+    vector<double> u0(total_dof, 0.0);
+
+    // 2. Заполняем вектор, вычисляя координаты каждой степени свободы
+    int current_dof = 0;
+    for (const auto &elem : grid.elements)
+    {
+        int p = elem.get_order();
+        auto node_indices = elem.get_node_indices();
+
+        // Физические координаты левой и правой границ элемента
+        double x_left = grid.nodes[node_indices.front()].get_coordinate();
+        double x_right = grid.nodes[node_indices.back()].get_coordinate();
+        double h = x_right - x_left; // длина элемента
+
+        // Перебираем все локальные DOF текущего элемента
+        for (int i = 0; i <= p; ++i)
+        {
+            // Локальная координата i-го узла базиса Лагранжа (от 0 до 1)
+            double xi = static_cast<double>(i) / p;
+
+            // Отображение в физическую координату
+            double x_phys = x_left + xi * h;
+
+            // Вычисляем точное решение в этой точке
+            u0[current_dof] = true_function(x_phys, t0);
+            current_dof++;
+        }
+    }
+
+    return u0;
 }

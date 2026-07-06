@@ -7,9 +7,7 @@
 #include "grid.cpp"
 #include "area_functions.cpp"
 
-
 #define SIPG_PENALTY 2.0
-
 
 using namespace std;
 
@@ -52,7 +50,14 @@ std::pair<std::vector<double>, std::vector<double>> getGaussLegendrePoints(int n
              0.619309593066867, 0.830604692766867, 0.966234757101576},
             {0.085662246189585, 0.180380786524069, 0.233956967286345,
              0.233956967286345, 0.180380786524069, 0.085662246189585}};
-
+    case 7:
+        return {
+            {0.0254460438286208, 0.1292344072003028, 0.2970774243113014,
+             0.5,
+             0.7029225756886986, 0.8707655927996972, 0.9745539561713792},
+            {0.0647424830844348, 0.1398526957446383, 0.1909150252525594,
+             0.2089795918367347,
+             0.1909150252525594, 0.1398526957446383, 0.0647424830844348}};
     default:
         throw std::invalid_argument("Gauss-Legendre points not tabulated for n = " + std::to_string(n) +
                                     ". Max supported: 6");

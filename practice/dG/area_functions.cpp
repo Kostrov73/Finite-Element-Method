@@ -9,7 +9,7 @@ using namespace std;
 
 double true_function(double x, double t)
 {
-    return x * (1 - x) * t;
+    return x * (1 - x) * t * t;
     // return x * x * t;
 }
 
@@ -17,7 +17,7 @@ double right_part(double x, double t)
 {
     // return 2.0 + x * (1 - x) + 1.0 - 2.0 * x;
     // return -6.0 * x + 3.0 * x * x + x * x * x;
-    return (2.0 + x * (1 - x) + 1.0 - 2.0 * x) * t + x * (1 - x);
+    return (2.0 + 1.0 - 2.0 * x) * t * t + 2.0 * t * x * (1 - x);
 }
 
 double lambda(int i, double t)
@@ -40,7 +40,7 @@ double v(double x)
 
 double sigma(int i, double t)
 {
-    return 1.0;
+    return 0.0;
 }
 
 double g(int idx, double x, double t)

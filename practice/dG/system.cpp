@@ -31,12 +31,12 @@ public:
     {
         // accountingSecondBoundaryConditions(gr);
         // accountingThirdBoundaryConditions(gr);
-        accountingFirstBoundaryConditions(gr, t);
+        // accountingFirstBoundaryConditions(gr, t);
     }
 
     vector<double> solveStep(const Grid &gr, double t_prev, double t_curr,
-                              const vector<double> &u_prev,
-                              double tol, int max_iter)
+                             const vector<double> &u_prev,
+                             double tol, int max_iter)
     {
         double dt = t_curr - t_prev;
 
@@ -337,74 +337,48 @@ public:
         cout << string(85, '=') << fixed << endl;
     }
 
-    // double compute_l2_error(const Grid &grid) const
-    // {
-    //     double error_sq = 0.0;
-    //     double volume = 0.0;
+    double computeL2Error(const Grid &grid, double t) const
+    {
+        double error_sq = 0.0;
+        double volume = 0.0;
 
-    //     // 3-точечная квадратура для вычисления ошибки
-    //     const vector<double> gauss_points = {0.06943184420297371,
-    //                                          0.33000947820757187,
-    //                                          0.6699905217924281,
-    //                                          0.9305681557970263};
-    //     const vector<double> w = {0.17392742256872692,
-    //                               0.32607257743127308,
-    //                               0.32607257743127308,
-    //                               0.17392742256872692};
+        for (const auto &element : grid.elements)
+        {
+            int p = element.get_order();
 
-    //     for (const auto &element : grid.elements)
-    //     {
-    //         vector<double> x_coord;
-    //         double coord;
+            // ✅ Берём p + 2 точки (или p + 3 для запаса)
+            auto [gauss_points, weights] = getGaussLegendrePoints(p + 2);
 
-    //         for (int node_index : element.get_node_indexes())
-    //         {
-    //             coord = grid.nodes[node_index].get_coordinate();
-    //             x_coord.push_back(coord);
-    //         }
+            double x_left = grid.nodes[element.get_node_indices()[0]].get_coordinate();
+            double detJ = element.computeJacobi(grid.nodes);
 
-    //         FiniteElementFunctions x;
-    //         FiniteElementFunctions y;
-    //         FiniteElementFunctions z;
-    //         x.set_coefficients(x_coord);
+            for (int q = 0; q < (int)gauss_points.size(); ++q)
+            {
+                double xi = gauss_points[q];
+                double weight = weights[q];
 
-    //         for (int i = 0; i < 4; i++)
-    //         {
-    //             for (int j = 0; j < 4; j++)
-    //             {
-    //                 for (int k = 0; k < 4; k++)
-    //                 {
-    //                     double xi = gauss_points[i];
-    //                     double eta = gauss_points[j];
-    //                     double zeta = gauss_points[k];
-    //                     double weight = w[i] * w[j] * w[k];
+                // Физическая координата
+                double x = x_left + xi * detJ;
 
-    //                     // Точное решение
-    //                     double x_value = x.value_with_coef(xi);
-    //                     double u_exact = true_function(x_value);
+                // Точное решение
+                double u_exact = true_function(x, t);
 
-    //                     // Численное решение
-    //                     double u_num = 0.0;
-    //                     for (int ii = 0; ii < 8; ii++)
-    //                     {
-    //                         int node_idx = element.get_node_indexes()[ii];
-    //                         double psi = element.value_of_i_func(ii, xi);
-    //                         u_num += solution[node_idx] * psi;
-    //                     }
+                // Численное решение
+                double u_num = 0.0;
+                for (int i = 0; i <= p; ++i)
+                {
+                    double psi = element.value_of_i_func(i, xi);
+                    int dof = element.get_global_dof()[i];
+                    u_num += solution[dof] * psi;
+                }
 
-    //                     // Матрица Якоби и определитель
-    //                     double detJ = element.computeJacobi(grid.nodes);
-
-    //                     double diff = u_exact - u_num;
-    //                     error_sq += diff * diff * weight * detJ;
-    //                     volume += weight * detJ;
-    //                 }
-    //             }
-    //         }
-    //     }
-
-    //     return sqrt(error_sq / volume);
-    // }
+                double diff = u_exact - u_num;
+                error_sq += diff * diff * weight * detJ;
+                volume += weight * detJ;
+            }
+        }
+        return sqrt(error_sq / volume);
+    }
 
     vector<double> fillRightPart(const Grid &grid, int index, double t)
     {
@@ -616,123 +590,6 @@ public:
     //             }
     //     }
     // }
-
-    void accountingFirstBoundaryConditions(const Grid &grid, double t)
-    {
-        ifstream in("tests/boundary_conditions_1.txt");
-        if (!in.is_open())
-            throw runtime_error("Не удалось открыть файл: tests/boundary_conditions_1.txt");
-
-        int num_faces, area;
-        int node;
-        in >> num_faces;
-
-        for (int face_idx = 0; face_idx < num_faces; ++face_idx)
-        {
-            in >> node >> area;
-            double coord = grid.nodes[node].get_coordinate();
-
-            // 1. Найти элемент, содержащий этот узел
-            const Element *elem = nullptr;
-            for (const auto &e : grid.elements)
-            {
-                auto nodes = e.get_node_indices();
-                if (find(nodes.begin(), nodes.end(), node) != nodes.end())
-                {
-                    elem = &e;
-                    break;
-                }
-            }
-            if (!elem)
-            {
-                cerr << "Warning: узел " << node << " не найден ни в одном элементе\n";
-                continue;
-            }
-
-            // 2. Определить, левая или правая грань
-            double xi_face;
-            double n_face; // внешняя нормаль
-            if (area == 1)
-            {
-                xi_face = 0.0;
-                n_face = -1.0; // левая грань, нормаль наружу влево
-            }
-            else if (area == 2)
-            {
-                xi_face = 1.0;
-                n_face = +1.0; // правая грань, нормаль наружу вправо
-            }
-            else
-            {
-                continue;
-            }
-
-            double v_face = v(coord);
-            double vn = v_face * n_face; // v * n
-            int p = elem->get_order();
-            double h = elem->computeJacobi(grid.nodes);
-
-            // 3. КОНВЕКЦИЯ: Если поток входит (vn < 0), добавляем вклад
-            if (std::abs(v_face) > 1e-15 && vn < 0) // Входящий поток
-            {
-                double g_val = g(area, coord, t);
-                LocalMatrix block(p + 1, p + 1);
-
-                for (int i = 0; i <= p; ++i)
-                {
-                    double phi_i = elem->value_of_i_func(i, xi_face);
-                    int dof = elem->get_global_dof()[i];
-
-                    // Вклад в правую часть
-                    f[dof] += -vn * g_val * phi_i;
-
-                    // Вклад в матрицу
-                    for (int j = 0; j <= p; ++j)
-                    {
-                        double phi_j = elem->value_of_i_func(j, xi_face);
-                        block[i][j] = -vn * phi_j * phi_i;
-                    }
-                }
-                gm.add_local_matrix(block, elem->get_global_dof(), 1.0);
-            }
-
-            // 4. ДИФФУЗИЯ: SIPG Dirichlet граничные условия
-            double lambda_val = lambda(elem->get_area(), t);
-            if (std::abs(lambda_val) > 1e-15)
-            {
-                double g_val = g(area, coord, t);
-
-                // Параметр штрафа для SIPG
-                double sigma_penalty = 2.0 * (p + 1) * (p + 1);
-                double penalty_factor = sigma_penalty / h;
-
-                LocalMatrix block(p + 1, p + 1);
-
-                for (int i = 0; i <= p; ++i)
-                {
-                    double phi_i = elem->value_of_i_func(i, xi_face);
-                    double dphi_i_dxi = elem->grad_of_i_func(i, xi_face);
-                    double dphi_i_dn = n_face * dphi_i_dxi / h; // производная по нормали
-                    int dof_i = elem->get_global_dof()[i];
-
-                    // Вклад в правую часть от SIPG Dirichlet
-                    f[dof_i] += -lambda_val * dphi_i_dn * g_val + penalty_factor * g_val * phi_i;
-
-                    // Вклад в матрицу от SIPG
-                    for (int j = 0; j <= p; ++j)
-                    {
-                        double phi_j = elem->value_of_i_func(j, xi_face);
-                        double dphi_j_dxi = elem->grad_of_i_func(j, xi_face);
-                        double dphi_j_dn = n_face * dphi_j_dxi / h;
-
-                        // Consistency + Symmetry + Penalty
-                        block[i][j] = -lambda_val * dphi_j_dn * phi_i - lambda_val * dphi_i_dn * phi_j + penalty_factor * phi_j * phi_i;
-                    }
-                }
-                gm.add_local_matrix(block, elem->get_global_dof(), 1.0);
-            }
-        }
-    }
 
     void generateAllConditions(vector<vector<int>> conditions)
     {

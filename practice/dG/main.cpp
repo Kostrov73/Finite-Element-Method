@@ -4,7 +4,6 @@
 #include "grid.cpp"
 #include "time_series.cpp"
 
-
 using namespace std;
 
 int main()

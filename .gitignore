@@ -74,3 +74,6 @@ dist/
 *.minted
 *.fmt
 *.base
+
+.venv
+SDEs_test/

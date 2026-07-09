@@ -11,18 +11,20 @@ double true_function(double x, double t)
 {
     return x * (1 - x) * t * t;
     // return x * x * t;
+    // return sin(x * t * M_PI);
 }
 
 double right_part(double x, double t)
 {
     // return 2.0 + x * (1 - x) + 1.0 - 2.0 * x;
     // return -6.0 * x + 3.0 * x * x + x * x * x;
-    return (2.0 + 1.0 - 2.0 * x) * t * t + 2.0 * t * x * (1 - x);
+    return ((3.0 - 4.0 * x) + (1.0 - 2.0 * x) * x) * t * t + 2.0 * t * x * (1 - x);
+    // return t * t * M_PI * M_PI * sin(x * t * M_PI) + t * M_PI * cos(x * t * M_PI) + x * M_PI * cos(x * t * M_PI);
 }
 
-double lambda(int i, double t)
+double lambda(int i, double x)
 {
-    return 1.0;
+    return 1.0 - x;
 
     // switch (i)
     // {
@@ -35,7 +37,7 @@ double lambda(int i, double t)
 
 double v(double x)
 {
-    return 1.0;
+    return x;
 }
 
 double sigma(int i, double t)
@@ -93,9 +95,9 @@ double beta(int idx, double x, double t)
     switch (idx)
     {
     case 1:
-        return -lambda(idx, t) * x;
+        return -lambda(idx, x) * x;
     case 2:
-        return lambda(idx, t) * 0 + alpha(idx, x, t) * x;
+        return lambda(idx, x) * 0 + alpha(idx, x, t) * x;
     case 3:
         return -1;
     case 4:

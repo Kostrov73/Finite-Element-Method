@@ -46,6 +46,8 @@ public:
         K.assembleDeffusionMatrix(gr, t_curr);
         R.assembleReactionMass(gr, t_curr);
 
+        generateAllConditions({{1, 2}, {}, {}});
+
         // 2. Применяем МАТРИЧНЫЕ части ГУ к K (1 раз, т.к. lambda и v константы)
         applyBoundaryConditionsToMatrix(gr, t_curr, K);
 
@@ -71,7 +73,7 @@ public:
         // 6. Решаем систему
         ILU0Preconditioner precon(gm);
         cout << "Solving..." << endl;
-        solution = solveGMRES(1e-15, 1000, 20, precon);
+        solution = solveGMRES(1e-16, 1000, 20, precon);
 
         return solution;
     }
@@ -111,7 +113,7 @@ public:
             double h = elem->computeJacobi(grid.nodes);
 
             // === ДИФФУЗИЯ: матричная часть SIPG Dirichlet ===
-            double lambda_val = lambda(elem->get_area(), t);
+            double lambda_val = lambda(area, coord);
             if (std::abs(lambda_val) > 1e-15)
             {
                 double sigma_penalty = 2.0 * (p + 1) * (p + 1);
@@ -192,7 +194,7 @@ public:
             double h = elem->computeJacobi(grid.nodes);
 
             // === ДИФФУЗИЯ: векторная часть SIPG Dirichlet ===
-            double lambda_val = lambda(elem->get_area(), t);
+            double lambda_val = lambda(area, coord);
             if (std::abs(lambda_val) > 1e-15)
             {
                 double g_val = g(area, coord, t);

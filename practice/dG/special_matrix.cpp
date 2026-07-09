@@ -73,15 +73,15 @@ public:
     LocalMatrix(int index, int p) : index(index), Matrix(p, p) {}
 
     // Заполнение матрицы диффузии
-    void fillDiffusionVolume(const Grid &grid,
-                             double lambda)
+    void fillDiffusionVolume(const Grid &grid, double t)
     {
         // Получаем элемент по индексу
         const Element &element = grid.elements[index];
+        double x0 = grid.nodes[element.get_node_indices()[0]].get_coordinate();
 
         int p = element.get_order();
 
-        auto [gauss_points, weights] = getGaussLegendrePoints(p + 1);
+        auto [gauss_points, weights] = getGaussLegendrePoints(p + 2);
 
         for (int q = 0; q < (int)gauss_points.size(); ++q)
         {
@@ -96,8 +96,12 @@ public:
 
             double invJ = 1.0 / detJ;
 
+            double x_phys = x0 + xi * detJ;
+
+            double lambda_val = lambda(element.get_area(), x_phys);
+
             // Умножаем на коэффициент и добавляем к data
-            double factor = lambda * invJ * weight;
+            double factor = lambda_val * invJ * weight;
             for (int ii = 0; ii < p + 1; ii++)
                 for (int jj = 0; jj < p + 1; jj++)
                     data[ii][jj] += dN_dxi[ii] * dN_dxi[jj] * factor;
@@ -436,14 +440,11 @@ public:
         for (int i = 0; i < grid.get_num_elements(); i++)
         {
             Element element = grid.elements[i];
-            double lambda_value = lambda(element.get_area(), t);
-            if (std::abs(lambda_value) < 1e-15)
-                continue;
 
             int nbf = element.get_order() + 1;
             LocalMatrix lm(i, nbf);
             lm.zero();
-            lm.fillDiffusionVolume(grid, lambda_value);
+            lm.fillDiffusionVolume(grid, t);
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
 
@@ -453,12 +454,17 @@ public:
             const Element &L = grid.elements[i];
             const Element &R = grid.elements[i + 1];
 
+            auto node_indices_L = L.get_node_indices();
+            auto node_indices_R = R.get_node_indices();
+
+            double x_face = grid.nodes[node_indices_L.back()].get_coordinate();
+
             int pL = L.get_order(), pR = R.get_order();
             double hL = L.computeJacobi(grid.nodes);
             double hR = R.computeJacobi(grid.nodes);
             double h_avg = 0.5 * (hL + hR);
-            double lambda_L = lambda(L.get_area(), t);
-            double lambda_R = lambda(R.get_area(), t);
+            double lambda_L = lambda(L.get_area(), x_face);
+            double lambda_R = lambda(R.get_area(), x_face);
 
             if (std::abs(lambda_L) < 1e-15 && std::abs(lambda_R) < 1e-15)
                 continue;

@@ -18,7 +18,7 @@ double right_part(double x, double t)
 {
     // return 2.0 + x * (1 - x) + 1.0 - 2.0 * x;
     // return -6.0 * x + 3.0 * x * x + x * x * x;
-    return ((3.0 - 4.0 * x) + (1.0 - 2.0 * x) * x) * t * t + 2.0 * t * x * (1 - x);
+    return ((3.0 - 4.0 * x) + (1.0 - 2.0 * x) * x + 2.0 * x * x * x * (1 - x)) * t * t + 2.0 * t * x * (1 - x);
     // return t * t * M_PI * M_PI * sin(x * t * M_PI) + t * M_PI * cos(x * t * M_PI) + x * M_PI * cos(x * t * M_PI);
 }
 
@@ -40,9 +40,9 @@ double v(double x)
     return x;
 }
 
-double sigma(int i, double t)
+double sigma(int i, double x)
 {
-    return 0.0;
+    return 2.0 * x * x;
 }
 
 double g(int idx, double x, double t)
@@ -57,11 +57,6 @@ double g(int idx, double x, double t)
         return 0;
     }
 }
-
-// double gamma(int i, double t)
-// {
-//     return 7;
-// }
 
 double teta(int idx, double x, double t)
 {

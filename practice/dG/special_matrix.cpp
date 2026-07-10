@@ -139,14 +139,14 @@ public:
         }
     }
 
-    void fillMassMatrix(const Grid &grid,
-                        double sigma)
+    void fillMassMatrix(const Grid &grid)
     {
         // Получаем элемент по индексу
         const Element &element = grid.elements[index];
 
         int p = element.get_order();
         auto [gauss_points, weights] = getGaussLegendrePoints(p + 2);
+        double x0 = grid.nodes[element.get_node_indices()[0]].get_coordinate();
 
         for (int q = 0; q < (int)gauss_points.size(); ++q)
         {
@@ -159,7 +159,34 @@ public:
 
             double detJ = element.computeJacobi(grid.nodes);
 
-            double factor = sigma * detJ * weight;
+            double factor = sigma(element.get_area(), x0 + xi * detJ) * detJ * weight;
+            for (int ii = 0; ii < p + 1; ii++)
+                for (int jj = 0; jj < p + 1; jj++)
+                    data[ii][jj] += N[ii] * N[jj] * factor;
+        }
+    }
+
+    void fillPureMassMatrix(const Grid &grid)
+    {
+        // Получаем элемент по индексу
+        const Element &element = grid.elements[index];
+
+        int p = element.get_order();
+        auto [gauss_points, weights] = getGaussLegendrePoints(p + 2);
+        double x0 = grid.nodes[element.get_node_indices()[0]].get_coordinate();
+
+        for (int q = 0; q < (int)gauss_points.size(); ++q)
+        {
+            double xi = gauss_points[q];
+            double weight = weights[q];
+
+            vector<double> N(p + 1);
+            for (int ii = 0; ii < p + 1; ii++)
+                N[ii] = element.value_of_i_func(ii, xi);
+
+            double detJ = element.computeJacobi(grid.nodes);
+
+            double factor = detJ * weight;
             for (int ii = 0; ii < p + 1; ii++)
                 for (int jj = 0; jj < p + 1; jj++)
                     data[ii][jj] += N[ii] * N[jj] * factor;
@@ -529,7 +556,7 @@ public:
             LocalMatrix lm(i, nbf);
             lm.zero();
 
-            lm.fillMassMatrix(grid, sigma_value);
+            lm.fillMassMatrix(grid);
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
     }
@@ -545,7 +572,7 @@ public:
             LocalMatrix lm(i, nbf);
             lm.zero();
 
-            lm.fillMassMatrix(grid, 1.0);
+            lm.fillPureMassMatrix(grid);
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
     }

@@ -7,6 +7,7 @@
 #include "special_matrix.hpp"
 // #include "bound.cpp"
 #include "preconditioner.hpp"
+#include "problems/problem_factory.hpp"
 
 #define COLOR_RED "\033[31m"
 #define COLOR_GREEN "\033[32m"
@@ -30,22 +31,22 @@ namespace dG_FEM
         void accountingConditions(const dG_FEM::Grid &gr, double t);
 
         std::vector<double> solveCNStep(const dG_FEM::Grid &gr, double t_prev, double t_curr,
-                                        const std::vector<double> &u_prev,
+                                        const std::vector<double> &u_prev, const Problem &problem,
                                         double tol, int max_iter);
 
         std::vector<double> solveGStep(const dG_FEM::Grid &gr, double t_prev, double t_curr,
-                                       const std::vector<double> &u_prev,
+                                       const std::vector<double> &u_prev, const Problem &problem,
                                        double tol, int max_iter);
 
         // Применяет ТОЛЬКО матричные части SIPG Dirichlet и Upwind к матрице K
         // (не зависит от g_val, поэтому вызывается 1 раз за шаг)
-        void applyBoundaryConditionsToMatrix(const dG_FEM::Grid &grid, double t, GlobalMatrix &K);
+        void applyBoundaryConditionsToMatrix(const dG_FEM::Grid &grid, double t, GlobalMatrix &K, const Problem &problem);
 
         // Применяет ТОЛЬКО векторные части SIPG Dirichlet и Upwind к вектору f_bc
         // (зависит от g_val, поэтому вызывается для t_prev и t_curr отдельно)
-        void applyBoundaryConditionsToVector(const dG_FEM::Grid &grid, double t, std::vector<double> &f_bc);
+        void applyBoundaryConditionsToVector(const dG_FEM::Grid &grid, double t, std::vector<double> &f_bc, const Problem &problem);
 
-        void solveStationary(const dG_FEM::Grid &gr, double t);
+        void solveStationary(const dG_FEM::Grid &gr, double t, const Problem &problem);
 
         void outputSolutionInFile(const std::string &filename);
 
@@ -55,13 +56,13 @@ namespace dG_FEM
 
         void printSolution();
 
-        void printSolutionWithError(const dG_FEM::Grid &grid, double t);
+        void printSolutionWithError(const dG_FEM::Grid &grid, double t, const Problem &problem);
 
-        double computeL2Error(const dG_FEM::Grid &grid, double t) const;
+        double computeL2Error(const dG_FEM::Grid &grid, double t, const Problem &problem) const;
 
-        std::vector<double> fillRightPart(const dG_FEM::Grid &grid, int index, double t);
+        std::vector<double> fillRightPart(const dG_FEM::Grid &grid, int index, double t, const Problem &problem);
 
-        std::vector<double> assembleGlobalForce(const dG_FEM::Grid &grid, double t);
+        std::vector<double> assembleGlobalForce(const dG_FEM::Grid &grid, double t, const Problem &problem);
 
         // void accountingThirdBoundaryConditions(const dG_FEM::Grid &grid);
 

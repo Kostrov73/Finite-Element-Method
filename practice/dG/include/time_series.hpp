@@ -4,7 +4,7 @@
 #include <string>
 
 #include "system.hpp"
-#include "area_functions.hpp"
+#include "problems/problem_factory.hpp"
 
 namespace dG_FEM
 {
@@ -20,7 +20,7 @@ namespace dG_FEM
 
         TimeSeries(double start, double end, int n, double q = 1.0);
 
-        void solve(const Grid &gr, double tol = 1e-14, int max_iter = 1000);
+        void solve(const Grid &gr, const Problem& problem, double tol = 1e-14, int max_iter = 1000);
 
         const std::vector<std::vector<double>> &getSolutions() const;
 

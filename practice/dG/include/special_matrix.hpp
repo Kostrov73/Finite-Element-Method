@@ -3,13 +3,18 @@
 #include <cmath>
 #include <vector>
 #include <set>
+#include <stdexcept>
+#include <string>
 
 #include "grid.hpp"
-#include "area_functions.hpp"
+#include "problems/problem_factory.hpp"
 
 #define SIPG_PENALTY 2.0
+
 namespace dG_FEM
 {
+
+    std::pair<std::vector<double>, std::vector<double>> getGaussLegendrePoints(int n);
 
     class LocalMatrix : public Matrix
     {
@@ -20,12 +25,12 @@ namespace dG_FEM
         LocalMatrix(int index, int p);
 
         // Заполнение матрицы диффузии
-        void fillDiffusionVolume(const dG_FEM::Grid &grid, double t);
+        void fillDiffusionVolume(const dG_FEM::Grid &grid, double t, const Problem &problem);
 
         // Заполнение матрицы конвекции для dG
-        void fillConvectionVolume(const dG_FEM::Grid &grid, const std::function<double(double)> &drift);
+        void fillConvectionVolume(const dG_FEM::Grid &grid, const Problem &problem);
 
-        void fillMassMatrix(const dG_FEM::Grid &grid);
+        void fillMassMatrix(const dG_FEM::Grid &grid, const Problem &problem);
 
         void fillPureMassMatrix(const dG_FEM::Grid &grid);
     };
@@ -62,14 +67,14 @@ namespace dG_FEM
         void add_local_matrix(const LocalMatrix &local_mat, const std::vector<int> &global_indices, double scalar = 1.0);
 
         // Матрица конвекции (первая производная) + upwind потоки
-        void assembleConvectionMatrix(const dG_FEM::Grid &grid, double t, double scalar = 1.0);
+        void assembleConvectionMatrix(const dG_FEM::Grid &grid, double t, const Problem &problem, double scalar = 1.0);
 
         // Матрица жёсткости (вторая производная) + SIPG
-        void assembleDeffusionMatrix(const dG_FEM::Grid &grid, double t, double scalar = 1.0);
+        void assembleDeffusionMatrix(const dG_FEM::Grid &grid, double t, const Problem &problem, double scalar = 1.0);
 
-        void assembleReactionMass(const dG_FEM::Grid &grid, double t, double scalar = 1.0);
+        void assembleReactionMass(const dG_FEM::Grid &grid, double t, const Problem &problem, double scalar = 1.0);
 
-        void assemblePureMass(const dG_FEM::Grid &grid, double t, double scalar = 1.0);
+        void assemblePureMass(const dG_FEM::Grid &grid, double t, const Problem &problem, double scalar = 1.0);
     };
 
 } // namespace dG_FEM

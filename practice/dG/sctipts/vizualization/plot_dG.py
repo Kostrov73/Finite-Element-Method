@@ -182,8 +182,8 @@ def visualize_3d_dg(nodes, solutions, p, ax=None, title=None, show_mesh=False):
 
 def main():
     parser = argparse.ArgumentParser(description='1D DG визуализация')
-    parser.add_argument('nodes_file', nargs='?', default='tests/my_grid.txt', help='Файл с координатами узлов (первая строка — количество)')
-    parser.add_argument('solution_file', nargs='?', default='tests/solution.txt', help='Файл с решениями (каждая строка — временной слой)')
+    parser.add_argument('nodes_file', nargs='?', default='../../build/data/nodes.txt', help='Файл с координатами узлов (первая строка — количество)')
+    parser.add_argument('solution_file', nargs='?', default='../../output/solution.txt', help='Файл с решениями (каждая строка — временной слой)')
     parser.add_argument('--order', '-p', type=int, default=2,
                         help='Порядок базиса (по умолчанию 2)')
     parser.add_argument('--output', '-o', help='Файл для сохранения графика')    

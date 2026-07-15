@@ -16,35 +16,35 @@ namespace dG_FEM
     }
 
     std::vector<double> System::solveCNStep(const Grid &gr, double t_prev, double t_curr,
-                                            const std::vector<double> &u_prev,
+                                            const std::vector<double> &u_prev, const Problem &problem,
                                             double tol, int max_iter)
     {
         double dt = t_curr - t_prev;
 
         GlobalMatrix M(gr), K(gr), R(gr);
-        M.assemblePureMass(gr, t_curr);
-        K.assembleConvectionMatrix(gr, t_curr);
-        K.assembleDeffusionMatrix(gr, t_curr);
-        R.assembleReactionMass(gr, t_curr);
+        M.assemblePureMass(gr, t_curr, problem);
+        K.assembleConvectionMatrix(gr, t_curr, problem);
+        K.assembleDeffusionMatrix(gr, t_curr, problem);
+        R.assembleReactionMass(gr, t_curr, problem);
 
         generateAllConditions({{1, 2}, {}, {}});
 
         // 2. Применяем МАТРИЧНЫЕ части ГУ к K (1 раз, т.к. diffusion и drift константы)
-        applyBoundaryConditionsToMatrix(gr, t_curr, K);
+        applyBoundaryConditionsToMatrix(gr, t_curr, K, problem);
 
         // 3. Считаем ВЕКТОРНЫЕ части ГУ для t_prev и t_curr (усреднение по Кранку-Николсону)
         std::vector<double> f_bc_prev(n, 0.0);
         std::vector<double> f_bc_curr(n, 0.0);
-        applyBoundaryConditionsToVector(gr, t_prev, f_bc_prev);
-        applyBoundaryConditionsToVector(gr, t_curr, f_bc_curr);
+        applyBoundaryConditionsToVector(gr, t_prev, f_bc_prev, problem);
+        applyBoundaryConditionsToVector(gr, t_curr, f_bc_curr, problem);
 
         // 3. Формируем схему Кранка-Николсон
         gm = M + (dt / 2.0) * K + (dt / 2.0) * R;             // левая часть
         GlobalMatrix B = M - (dt / 2.0) * K - (dt / 2.0) * R; // правая часть
 
         // 4. Собираем источники
-        std::vector<double> F_prev = assembleGlobalForce(gr, t_prev);
-        std::vector<double> F_curr = assembleGlobalForce(gr, t_curr);
+        std::vector<double> F_prev = assembleGlobalForce(gr, t_prev, problem);
+        std::vector<double> F_curr = assembleGlobalForce(gr, t_curr, problem);
 
         // 5. Формируем итоговую правую часть
         std::vector<double> Bu = B * u_prev;
@@ -60,30 +60,30 @@ namespace dG_FEM
     }
 
     std::vector<double> System::solveGStep(const Grid &gr, double t_prev, double t_curr,
-                                           const std::vector<double> &u_prev,
+                                           const std::vector<double> &u_prev, const Problem &problem,
                                            double tol, int max_iter)
     {
         double dt = t_curr - t_prev;
         GlobalMatrix M(gr), K(gr), R(gr);
-        M.assemblePureMass(gr, t_curr);
-        K.assembleConvectionMatrix(gr, t_curr);
-        K.assembleDeffusionMatrix(gr, t_curr);
-        R.assembleReactionMass(gr, t_curr);
+        M.assemblePureMass(gr, t_curr, problem);
+        K.assembleConvectionMatrix(gr, t_curr, problem);
+        K.assembleDeffusionMatrix(gr, t_curr, problem);
+        R.assembleReactionMass(gr, t_curr, problem);
 
         // Implicit Euler: (M + dt*K + dt*R) u^{n+1} = M u^n + dt*F
         gm = M + dt * K + dt * R; // левая часть
         GlobalMatrix B = M;       // правая часть (только M!)
 
-        std::vector<double> F_curr = assembleGlobalForce(gr, t_curr);
+        std::vector<double> F_curr = assembleGlobalForce(gr, t_curr, problem);
         std::vector<double> Bu = B * u_prev;
 
         for (int i = 0; i < n; ++i)
             f[i] = Bu[i] + dt * F_curr[i];
 
         // Граничные условия
-        applyBoundaryConditionsToMatrix(gr, t_curr, K);
+        applyBoundaryConditionsToMatrix(gr, t_curr, K, problem);
         std::vector<double> f_bc_curr(n, 0.0);
-        applyBoundaryConditionsToVector(gr, t_curr, f_bc_curr);
+        applyBoundaryConditionsToVector(gr, t_curr, f_bc_curr, problem);
         for (int i = 0; i < n; ++i)
             f[i] += dt * f_bc_curr[i];
 
@@ -94,7 +94,7 @@ namespace dG_FEM
 
     // Применяет ТОЛЬКО матричные части SIPG Dirichlet и Upwind к матрице K
     // (не зависит от g_val, поэтому вызывается 1 раз за шаг)
-    void System::applyBoundaryConditionsToMatrix(const Grid &grid, double t, GlobalMatrix &K)
+    void System::applyBoundaryConditionsToMatrix(const Grid &grid, double t, GlobalMatrix &K, const Problem &problem)
     {
         std::ifstream in("data/boundary_conditions_1.txt");
         if (!in.is_open())
@@ -127,7 +127,7 @@ namespace dG_FEM
             double h = elem->computeJacobi(grid.nodes);
 
             // === ДИФФУЗИЯ: матричная часть SIPG Dirichlet ===
-            double lambda_val = diffusion(area, coord);
+            double lambda_val = problem.diffusion(area, coord);
             if (std::abs(lambda_val) > 1e-15)
             {
                 double sigma_penalty = 2.0 * (p + 1) * (p + 1);
@@ -154,7 +154,7 @@ namespace dG_FEM
             }
 
             // === КОНВЕКЦИЯ: матричная часть Upwind (входящий поток) ===
-            double v_face = drift(coord);
+            double v_face = problem.drift(coord);
             double vn = v_face * n_face;
             if (std::abs(v_face) > 1e-15 && vn < 0)
             {
@@ -175,7 +175,7 @@ namespace dG_FEM
 
     // Применяет ТОЛЬКО векторные части SIPG Dirichlet и Upwind к вектору f_bc
     // (зависит от g_val, поэтому вызывается для t_prev и t_curr отдельно)
-    void System::applyBoundaryConditionsToVector(const Grid &grid, double t, std::vector<double> &f_bc)
+    void System::applyBoundaryConditionsToVector(const Grid &grid, double t, std::vector<double> &f_bc, const Problem &problem)
     {
         std::ifstream in("data/boundary_conditions_1.txt");
         if (!in.is_open())
@@ -208,10 +208,10 @@ namespace dG_FEM
             double h = elem->computeJacobi(grid.nodes);
 
             // === ДИФФУЗИЯ: векторная часть SIPG Dirichlet ===
-            double lambda_val = diffusion(area, coord);
+            double lambda_val = problem.diffusion(area, coord);
             if (std::abs(lambda_val) > 1e-15)
             {
-                double g_val = g(area, coord, t);
+                double g_val = problem.g(area, coord, t);
                 double sigma_penalty = 2.0 * (p + 1) * (p + 1);
                 double penalty_factor = sigma_penalty / h;
 
@@ -228,11 +228,11 @@ namespace dG_FEM
             }
 
             // === КОНВЕКЦИЯ: векторная часть Upwind (входящий поток) ===
-            double v_face = drift(coord);
+            double v_face = problem.drift(coord);
             double vn = v_face * n_face;
             if (std::abs(v_face) > 1e-15 && vn < 0)
             {
-                double g_val = g(area, coord, t);
+                double g_val = problem.g(area, coord, t);
                 for (int i = 0; i <= p; ++i)
                 {
                     double phi_i = elem->value_of_i_func(i, xi_face);
@@ -243,15 +243,15 @@ namespace dG_FEM
         }
     }
 
-    void System::solveStationary(const Grid &gr, double t)
+    void System::solveStationary(const Grid &gr, double t, const Problem &problem)
     {
         // 1. Собираем матрицы (конвекция, диффузия, масса)
-        gm.assembleConvectionMatrix(gr, t);
-        gm.assembleDeffusionMatrix(gr, t);
-        gm.assembleReactionMass(gr, t);
+        gm.assembleConvectionMatrix(gr, t, problem);
+        gm.assembleDeffusionMatrix(gr, t, problem);
+        gm.assembleReactionMass(gr, t, problem);
 
         // 2. Собираем правую часть (источники)
-        f = assembleGlobalForce(gr, t);
+        f = assembleGlobalForce(gr, t, problem);
 
         // 3. Добавляем вклады от внешних граней (граничные условия Дирихле)
         accountingConditions(gr, t); // модифицирует gm и f
@@ -293,7 +293,7 @@ namespace dG_FEM
         std::cout << std::endl;
     }
 
-    void System::printSolutionWithError(const Grid &grid, double t)
+    void System::printSolutionWithError(const Grid &grid, double t, const Problem &problem)
     {
         std::cout << "SOLUTION (DG method)" << std::endl;
         std::cout << std::string(85, '=') << std::endl;
@@ -334,7 +334,7 @@ namespace dG_FEM
 
                 // Численное и аналитическое решения
                 double num_sol = solution[dof];
-                double ana_sol = exact_solution(x, t);
+                double ana_sol = problem.exact_solution(x, t);
                 double error = fabs(num_sol - ana_sol);
 
                 // Форматированный вывод
@@ -353,7 +353,7 @@ namespace dG_FEM
         std::cout << std::string(85, '=') << std::fixed << std::endl;
     }
 
-    double System::computeL2Error(const Grid &grid, double t) const
+    double System::computeL2Error(const Grid &grid, double t, const Problem &problem) const
     {
         double error_sq = 0.0;
         double volume = 0.0;
@@ -363,7 +363,7 @@ namespace dG_FEM
             int p = element.get_order();
 
             // ✅ Берём p + 2 точки (или p + 3 для запаса)
-            auto [gauss_points, weights] = getGaussLegendrePoints(p + 2);
+            auto [gauss_points, weights] = dG_FEM::getGaussLegendrePoints(p + 2);
 
             double x_left = grid.nodes[element.get_node_indices()[0]].get_coordinate();
             double detJ = element.computeJacobi(grid.nodes);
@@ -377,7 +377,7 @@ namespace dG_FEM
                 double x = x_left + xi * detJ;
 
                 // Точное решение
-                double u_exact = exact_solution(x, t);
+                double u_exact = problem.exact_solution(x, t);
 
                 // Численное решение
                 double u_num = 0.0;
@@ -396,7 +396,7 @@ namespace dG_FEM
         return sqrt(error_sq / volume);
     }
 
-    std::vector<double> System::fillRightPart(const Grid &grid, int index, double t)
+    std::vector<double> System::fillRightPart(const Grid &grid, int index, double t, const Problem &problem)
     {
         const Element &element = grid.elements[index];
         int p = element.get_order();
@@ -433,7 +433,7 @@ namespace dG_FEM
 
             double x_value = x_left + xi * detJ;
 
-            double f_val = source(x_value, t);
+            double f_val = problem.source(x_value, t);
             for (int ii = 0; ii < p + 1; ++ii)
                 res[ii] += f_val * psi_values[ii] * weight * detJ;
         }
@@ -441,12 +441,12 @@ namespace dG_FEM
         return res;
     }
 
-    std::vector<double> System::assembleGlobalForce(const Grid &grid, double t)
+    std::vector<double> System::assembleGlobalForce(const Grid &grid, double t, const Problem &problem)
     {
         std::vector<double> local_force(n, 0.0), return_force(n, 0.0);
         for (int i = 0; i < grid.elements.size(); i++)
         {
-            local_force = fillRightPart(grid, i, t);
+            local_force = fillRightPart(grid, i, t, problem);
 
             // Добавление в глобальный вектор
             const Element &element = grid.elements[i];

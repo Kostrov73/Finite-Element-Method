@@ -4,11 +4,64 @@
 
 namespace dG_FEM
 {
+    // Возвращает точки и веса квадратуры Гаусса-Лежандра на отрезке [0, 1]
+    std::pair<std::vector<double>, std::vector<double>> getGaussLegendrePoints(int n)
+    {
+        if (n < 1)
+            throw std::invalid_argument("Number of Gauss points must be >= 1");
+
+        switch (n)
+        {
+        case 1:
+            return {
+                {0.5},
+                {1.0}};
+
+        case 2:
+            return {
+                {0.211324865405187, 0.788675134594813},
+                {0.5, 0.5}};
+
+        case 3:
+            return {
+                {0.112701665379258, 0.5, 0.887298334620742},
+                {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0}};
+
+        case 4:
+            return {
+                {0.069431844202974, 0.330009478207572, 0.669990521792428, 0.930568155797026},
+                {0.173927422568727, 0.326072577431273, 0.326072577431273, 0.173927422568727}};
+
+        case 5:
+            return {
+                {0.046910077030668, 0.230765344947159, 0.5, 0.769234655052841, 0.953089922969332},
+                {0.118463442528094, 0.239314335249683, 0.284444444444444, 0.239314335249683, 0.118463442528094}};
+
+        case 6:
+            return {
+                {0.033765242898424, 0.169395307233133, 0.380690406933133,
+                 0.619309593066867, 0.830604692766867, 0.966234757101576},
+                {0.085662246189585, 0.180380786524069, 0.233956967286345,
+                 0.233956967286345, 0.180380786524069, 0.085662246189585}};
+        case 7:
+            return {
+                {0.0254460438286208, 0.1292344072003028, 0.2970774243113014,
+                 0.5,
+                 0.7029225756886986, 0.8707655927996972, 0.9745539561713792},
+                {0.0647424830844348, 0.1398526957446383, 0.1909150252525594,
+                 0.2089795918367347,
+                 0.1909150252525594, 0.1398526957446383, 0.0647424830844348}};
+        default:
+            throw std::invalid_argument("Gauss-Legendre points not tabulated for n = " + std::to_string(n) +
+                                        ". Max supported: 7");
+        }
+    }
+
     // Конструктор для локальной матрицы фиксированного размера
     LocalMatrix::LocalMatrix(int index, int p) : index(index), Matrix(p, p) {}
 
     // Заполнение матрицы диффузии
-    void LocalMatrix::fillDiffusionVolume(const Grid &grid, double t)
+    void LocalMatrix::fillDiffusionVolume(const Grid &grid, double t, const Problem &problem)
     {
         // Получаем элемент по индексу
         const Element &element = grid.elements[index];
@@ -33,7 +86,7 @@ namespace dG_FEM
 
             double x_phys = x0 + xi * detJ;
 
-            double lambda_val = diffusion(element.get_area(), x_phys);
+            double lambda_val = problem.diffusion(element.get_area(), x_phys);
 
             // Умножаем на коэффициент и добавляем к data
             double factor = lambda_val * invJ * weight;
@@ -44,7 +97,7 @@ namespace dG_FEM
     }
 
     // Заполнение матрицы конвекции для dG
-    void LocalMatrix::fillConvectionVolume(const Grid &grid, const std::function<double(double)> &drift)
+    void LocalMatrix::fillConvectionVolume(const Grid &grid, const Problem &problem)
     {
         const Element &elem = grid.elements[index];
 
@@ -68,13 +121,13 @@ namespace dG_FEM
                 for (int j = 0; j < p + 1; ++j)
                 {
                     double dphi_j = elem.grad_of_i_func(j, xi) / detJ; // физическая производная
-                    data[i][j] += drift(x_phys) * dphi_j * phi_i * detJ * weight;
+                    data[i][j] += problem.drift(x_phys) * dphi_j * phi_i * detJ * weight;
                 }
             }
         }
     }
 
-    void LocalMatrix::fillMassMatrix(const Grid &grid)
+    void LocalMatrix::fillMassMatrix(const Grid &grid, const Problem &problem)
     {
         // Получаем элемент по индексу
         const Element &element = grid.elements[index];
@@ -94,7 +147,7 @@ namespace dG_FEM
 
             double detJ = element.computeJacobi(grid.nodes);
 
-            double factor = reaction(element.get_area(), x0 + xi * detJ) * detJ * weight;
+            double factor = problem.reaction(element.get_area(), x0 + xi * detJ) * detJ * weight;
             for (int ii = 0; ii < p + 1; ii++)
                 for (int jj = 0; jj < p + 1; jj++)
                     data[ii][jj] += N[ii] * N[jj] * factor;
@@ -329,7 +382,7 @@ namespace dG_FEM
     }
 
     // Матрица конвекции (первая производная) + upwind потоки
-    void GlobalMatrix::assembleConvectionMatrix(const Grid &grid, double t, double scalar)
+    void GlobalMatrix::assembleConvectionMatrix(const Grid &grid, double t, const Problem &problem, double scalar)
     {
         // 1. Объёмные интегралы конвекции
         for (int i = 0; i < grid.get_num_elements(); i++)
@@ -338,7 +391,7 @@ namespace dG_FEM
             int nbf = element.get_order() + 1;
             LocalMatrix lm(i, nbf);
             lm.zero();
-            lm.fillConvectionVolume(grid, drift);
+            lm.fillConvectionVolume(grid, problem);
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
 
@@ -349,7 +402,7 @@ namespace dG_FEM
             const Element &R = grid.elements[i + 1];
             auto node_indices = L.get_node_indices();
             double x_face = grid.nodes[node_indices[1]].get_coordinate();
-            double v_face = drift(x_face);
+            double v_face = problem.drift(x_face);
 
             if (std::abs(v_face) < 1e-15)
                 continue;
@@ -392,7 +445,7 @@ namespace dG_FEM
     }
 
     // Матрица жёсткости (вторая производная) + SIPG
-    void GlobalMatrix::assembleDeffusionMatrix(const Grid &grid, double t, double scalar)
+    void GlobalMatrix::assembleDeffusionMatrix(const Grid &grid, double t, const Problem &problem, double scalar)
     {
         // 1. Объёмные интегралы диффузии
         for (int i = 0; i < grid.get_num_elements(); i++)
@@ -402,7 +455,7 @@ namespace dG_FEM
             int nbf = element.get_order() + 1;
             LocalMatrix lm(i, nbf);
             lm.zero();
-            lm.fillDiffusionVolume(grid, t);
+            lm.fillDiffusionVolume(grid, t, problem);
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
 
@@ -421,8 +474,8 @@ namespace dG_FEM
             double hL = L.computeJacobi(grid.nodes);
             double hR = R.computeJacobi(grid.nodes);
             double h_avg = 0.5 * (hL + hR);
-            double lambda_L = diffusion(L.get_area(), x_face);
-            double lambda_R = diffusion(R.get_area(), x_face);
+            double lambda_L = problem.diffusion(L.get_area(), x_face);
+            double lambda_R = problem.diffusion(R.get_area(), x_face);
 
             if (std::abs(lambda_L) < 1e-15 && std::abs(lambda_R) < 1e-15)
                 continue;
@@ -472,14 +525,14 @@ namespace dG_FEM
         }
     }
 
-    void GlobalMatrix::assembleReactionMass(const Grid &grid, double t, double scalar)
+    void GlobalMatrix::assembleReactionMass(const Grid &grid, double t, const Problem &problem, double scalar)
     {
         Element element;
         double sigma_value;
         for (int i = 0; i < grid.get_num_elements(); i++)
         {
             element = grid.elements[i];
-            sigma_value = reaction(element.get_area(), t);
+            sigma_value = problem.reaction(element.get_area(), t);
             if (sigma_value == 0.0)
                 continue;
 
@@ -487,12 +540,12 @@ namespace dG_FEM
             LocalMatrix lm(i, nbf);
             lm.zero();
 
-            lm.fillMassMatrix(grid);
+            lm.fillMassMatrix(grid, problem);
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
     }
 
-    void GlobalMatrix::assemblePureMass(const Grid &grid, double t, double scalar)
+    void GlobalMatrix::assemblePureMass(const Grid &grid, double t, const Problem &problem, double scalar)
     {
         Element element;
         for (int i = 0; i < grid.get_num_elements(); i++)
@@ -507,5 +560,4 @@ namespace dG_FEM
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
     }
-
 } // namespace dG_FEM

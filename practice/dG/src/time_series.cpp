@@ -52,20 +52,20 @@ namespace dG_FEM
         }
     }
 
-    void TimeSeries::solve(const Grid &gr, double tol, int max_iter)
+    void TimeSeries::solve(const Grid &gr, const Problem& problem, double tol, int max_iter)
     {
         dG_FEM::System system(gr);
 
         // Начальное условие – задаётся отдельно (например, аналитически)
-        std::vector<double> u0 = dG_FEM::initial_condition(gr, times[0]);
+        std::vector<double> u0 = problem.initial_condition(gr, times[0]);
         solutions.push_back(u0);
 
         for (size_t i = 1; i < times.size(); ++i)
         {
             std::vector<double> u = system.solveCNStep(gr, times[i - 1], times[i],
-                                                       solutions.back(), tol, max_iter);
+                                                       solutions.back(), problem, tol, max_iter);
             // system.printSolutionWithError(gr, times[i]);
-            std::cout << std::setprecision(5) << std::scientific << system.computeL2Error(gr, times[i]) << std::fixed << std::endl;
+            std::cout << std::setprecision(5) << std::scientific << system.computeL2Error(gr, times[i], problem) << std::fixed << std::endl;
             solutions.push_back(u);
         }
     }

@@ -1,26 +1,14 @@
-#pragma once
-#include <iostream>
-#include <cmath>
-#include <vector>
-#include <set>
-
-#include "grid.cpp"
-#include "area_functions.cpp"
+#include "special_matrix.hpp"
 
 #define SIPG_PENALTY 2.0
 
-using namespace std;
-
-class LocalMatrix : public Matrix
+namespace dG_FEM
 {
-    int index;
-
-public:
     // Конструктор для локальной матрицы фиксированного размера
-    LocalMatrix(int index, int p) : index(index), Matrix(p, p) {}
+    LocalMatrix::LocalMatrix(int index, int p) : index(index), Matrix(p, p) {}
 
     // Заполнение матрицы диффузии
-    void fillDiffusionVolume(const Grid &grid, double t)
+    void LocalMatrix::fillDiffusionVolume(const Grid &grid, double t)
     {
         // Получаем элемент по индексу
         const Element &element = grid.elements[index];
@@ -35,7 +23,7 @@ public:
             double xi = gauss_points[q];
             double weight = weights[q];
             // Вычисляем градиенты базисных функций
-            vector<double> dN_dxi(p + 1);
+            std::vector<double> dN_dxi(p + 1);
             for (int ii = 0; ii < p + 1; ii++)
                 dN_dxi[ii] = element.grad_of_i_func(ii, xi);
 
@@ -45,7 +33,7 @@ public:
 
             double x_phys = x0 + xi * detJ;
 
-            double lambda_val = lambda(element.get_area(), x_phys);
+            double lambda_val = diffusion(element.get_area(), x_phys);
 
             // Умножаем на коэффициент и добавляем к data
             double factor = lambda_val * invJ * weight;
@@ -56,7 +44,7 @@ public:
     }
 
     // Заполнение матрицы конвекции для dG
-    void fillConvectionVolume(const Grid &grid, const function<double(double)> &v)
+    void LocalMatrix::fillConvectionVolume(const Grid &grid, const std::function<double(double)> &drift)
     {
         const Element &elem = grid.elements[index];
 
@@ -80,13 +68,13 @@ public:
                 for (int j = 0; j < p + 1; ++j)
                 {
                     double dphi_j = elem.grad_of_i_func(j, xi) / detJ; // физическая производная
-                    data[i][j] += v(x_phys) * dphi_j * phi_i * detJ * weight;
+                    data[i][j] += drift(x_phys) * dphi_j * phi_i * detJ * weight;
                 }
             }
         }
     }
 
-    void fillMassMatrix(const Grid &grid)
+    void LocalMatrix::fillMassMatrix(const Grid &grid)
     {
         // Получаем элемент по индексу
         const Element &element = grid.elements[index];
@@ -100,20 +88,20 @@ public:
             double xi = gauss_points[q];
             double weight = weights[q];
 
-            vector<double> N(p + 1);
+            std::vector<double> N(p + 1);
             for (int ii = 0; ii < p + 1; ii++)
                 N[ii] = element.value_of_i_func(ii, xi);
 
             double detJ = element.computeJacobi(grid.nodes);
 
-            double factor = sigma(element.get_area(), x0 + xi * detJ) * detJ * weight;
+            double factor = reaction(element.get_area(), x0 + xi * detJ) * detJ * weight;
             for (int ii = 0; ii < p + 1; ii++)
                 for (int jj = 0; jj < p + 1; jj++)
                     data[ii][jj] += N[ii] * N[jj] * factor;
         }
     }
 
-    void fillPureMassMatrix(const Grid &grid)
+    void LocalMatrix::fillPureMassMatrix(const Grid &grid)
     {
         // Получаем элемент по индексу
         const Element &element = grid.elements[index];
@@ -127,7 +115,7 @@ public:
             double xi = gauss_points[q];
             double weight = weights[q];
 
-            vector<double> N(p + 1);
+            std::vector<double> N(p + 1);
             for (int ii = 0; ii < p + 1; ii++)
                 N[ii] = element.value_of_i_func(ii, xi);
 
@@ -139,26 +127,22 @@ public:
                     data[ii][jj] += N[ii] * N[jj] * factor;
         }
     }
-};
 
-class GlobalMatrix : public SparseMatrix
-{
-public:
-    GlobalMatrix(const Grid &grid)
+    GlobalMatrix::GlobalMatrix(const Grid &grid)
     {
         n = grid.nodes.size();
         build_matrix_portrait(grid);
     }
 
-    GlobalMatrix(const SparseMatrix &other) : SparseMatrix(other) {}
+    GlobalMatrix::GlobalMatrix(const SparseMatrix &other) : SparseMatrix(other) {}
 
-    GlobalMatrix(int size)
+    GlobalMatrix::GlobalMatrix(int size)
     {
         n = size;
         row_ptr.resize(n + 1, 0);
     }
 
-    GlobalMatrix &operator=(const GlobalMatrix &other)
+    GlobalMatrix &GlobalMatrix::operator=(const GlobalMatrix &other)
     {
         if (this != &other)
         {
@@ -168,7 +152,7 @@ public:
         return *this;
     }
 
-    GlobalMatrix &operator=(const SparseMatrix &other)
+    GlobalMatrix &GlobalMatrix::operator=(const SparseMatrix &other)
     {
         if (static_cast<SparseMatrix *>(this) != &other)
         {
@@ -178,10 +162,10 @@ public:
     }
 
     // Addition assignment operator for GlobalMatrix
-    GlobalMatrix &operator+=(const GlobalMatrix &other)
+    GlobalMatrix &GlobalMatrix::operator+=(const GlobalMatrix &other)
     {
         if (n != other.n)
-            throw invalid_argument("Matrix dimensions do not match for addition assignment");
+            throw std::invalid_argument("Matrix dimensions do not match for addition assignment");
 
         // Call parent class addition operator and assign result
         SparseMatrix result_sparse = static_cast<const SparseMatrix &>(*this) +
@@ -194,10 +178,10 @@ public:
     }
 
     // Subtraction assignment operator for GlobalMatrix
-    GlobalMatrix &operator-=(const GlobalMatrix &other)
+    GlobalMatrix &GlobalMatrix::operator-=(const GlobalMatrix &other)
     {
         if (n != other.n)
-            throw invalid_argument("Matrix dimensions do not match for subtraction assignment");
+            throw std::invalid_argument("Matrix dimensions do not match for subtraction assignment");
 
         // Call parent class subtraction operator and assign result
         SparseMatrix result_sparse = static_cast<const SparseMatrix &>(*this) -
@@ -209,9 +193,9 @@ public:
         return *this;
     }
 
-    int get_n() const { return n; }
+    int GlobalMatrix::get_n() const { return n; }
 
-    void build_matrix_portrait(const Grid &grid)
+    void GlobalMatrix::build_matrix_portrait(const Grid &grid)
     {
         // 1. Определяем общее число степеней свободы (DOF)
         int total_dof = 0;
@@ -272,10 +256,10 @@ public:
                 col_indices[idx++] = col;
         }
     }
-    void add_block(const Matrix &block,
-                   const std::vector<int> &row_dofs,
-                   const std::vector<int> &col_dofs,
-                   double scalar = 1.0)
+    void GlobalMatrix::add_block(const Matrix &block,
+                                 const std::vector<int> &row_dofs,
+                                 const std::vector<int> &col_dofs,
+                                 double scalar)
     {
         int nr = block.rows();
         int nc = block.cols();
@@ -322,7 +306,7 @@ public:
     }
 
     // Метод для добавления локальной матрицы в глобальную
-    void add_local_matrix(const LocalMatrix &local_mat, const vector<int> &global_indices, double scalar = 1.0)
+    void GlobalMatrix::add_local_matrix(const LocalMatrix &local_mat, const std::vector<int> &global_indices, double scalar)
     {
         int n = local_mat.rows();
         for (int i = 0; i < n; ++i)
@@ -345,7 +329,7 @@ public:
     }
 
     // Матрица конвекции (первая производная) + upwind потоки
-    void assembleConvectionMatrix(const Grid &grid, double t, double scalar = 1.0)
+    void GlobalMatrix::assembleConvectionMatrix(const Grid &grid, double t, double scalar)
     {
         // 1. Объёмные интегралы конвекции
         for (int i = 0; i < grid.get_num_elements(); i++)
@@ -354,7 +338,7 @@ public:
             int nbf = element.get_order() + 1;
             LocalMatrix lm(i, nbf);
             lm.zero();
-            lm.fillConvectionVolume(grid, v);
+            lm.fillConvectionVolume(grid, drift);
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
 
@@ -365,7 +349,7 @@ public:
             const Element &R = grid.elements[i + 1];
             auto node_indices = L.get_node_indices();
             double x_face = grid.nodes[node_indices[1]].get_coordinate();
-            double v_face = v(x_face);
+            double v_face = drift(x_face);
 
             if (std::abs(v_face) < 1e-15)
                 continue;
@@ -408,7 +392,7 @@ public:
     }
 
     // Матрица жёсткости (вторая производная) + SIPG
-    void assembleDeffusionMatrix(const Grid &grid, double t, double scalar = 1.0)
+    void GlobalMatrix::assembleDeffusionMatrix(const Grid &grid, double t, double scalar)
     {
         // 1. Объёмные интегралы диффузии
         for (int i = 0; i < grid.get_num_elements(); i++)
@@ -437,8 +421,8 @@ public:
             double hL = L.computeJacobi(grid.nodes);
             double hR = R.computeJacobi(grid.nodes);
             double h_avg = 0.5 * (hL + hR);
-            double lambda_L = lambda(L.get_area(), x_face);
-            double lambda_R = lambda(R.get_area(), x_face);
+            double lambda_L = diffusion(L.get_area(), x_face);
+            double lambda_R = diffusion(R.get_area(), x_face);
 
             if (std::abs(lambda_L) < 1e-15 && std::abs(lambda_R) < 1e-15)
                 continue;
@@ -447,8 +431,8 @@ public:
             double sigma_penalty = SIPG_PENALTY * (p_max + 1) * (p_max + 1);
             double penalty_factor = sigma_penalty / h_avg;
 
-            vector<double> phi_L_right(pL + 1), dphi_L_right(pL + 1);
-            vector<double> phi_R_left(pR + 1), dphi_R_left(pR + 1);
+            std::vector<double> phi_L_right(pL + 1), dphi_L_right(pL + 1);
+            std::vector<double> phi_R_left(pR + 1), dphi_R_left(pR + 1);
             for (int k = 0; k <= pL; ++k)
             {
                 phi_L_right[k] = L.value_of_i_func(k, 1.0);
@@ -488,14 +472,14 @@ public:
         }
     }
 
-    void assembleReactionMass(const Grid &grid, double t, double scalar = 1.0)
+    void GlobalMatrix::assembleReactionMass(const Grid &grid, double t, double scalar)
     {
         Element element;
         double sigma_value;
         for (int i = 0; i < grid.get_num_elements(); i++)
         {
             element = grid.elements[i];
-            sigma_value = sigma(element.get_area(), t);
+            sigma_value = reaction(element.get_area(), t);
             if (sigma_value == 0.0)
                 continue;
 
@@ -508,7 +492,7 @@ public:
         }
     }
 
-    void assemblePureMass(const Grid &grid, double t, double scalar = 1.0)
+    void GlobalMatrix::assemblePureMass(const Grid &grid, double t, double scalar)
     {
         Element element;
         for (int i = 0; i < grid.get_num_elements(); i++)
@@ -523,4 +507,5 @@ public:
             this->add_local_matrix(lm, element.get_global_dof(), scalar);
         }
     }
-};
+
+} // namespace dG_FEM

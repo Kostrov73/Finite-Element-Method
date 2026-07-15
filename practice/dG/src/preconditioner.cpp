@@ -1,18 +1,9 @@
-#include <iostream>
-#include <vector>
-#include <unordered_map>
-#include <cmath>
-#include <stdexcept>
+#include "preconditioner.hpp"
 
-#include "special_matrix.cpp"
-
-using namespace std;
-
-class ILU0Preconditioner
+namespace dG_FEM
 {
-public:
     // Конструктор принимает любую матрицу, наследующую SparseMatrix
-    ILU0Preconditioner(const SparseMatrix &A)
+    ILU0Preconditioner::ILU0Preconditioner(const SparseMatrix &A)
         : n(A.getRowPtr().size() - 1),
           row_ptr(A.getRowPtr()),
           col_ind(A.getColInd()),
@@ -31,11 +22,11 @@ public:
     }
 
     // Решение системы M * z = r, где M = L * U
-    void solve(const vector<double> &r, vector<double> &z) const
+    void ILU0Preconditioner::solve(const std::vector<double> &r, std::vector<double> &z) const
     {
         int m = n;
         z.resize(m);
-        vector<double> y(m, 0.0);
+        std::vector<double> y(m, 0.0);
 
         // 1. Прямая подстановка: L * y = r  (L имеет единицы на диагонали)
         for (int i = 0; i < m; ++i)
@@ -81,16 +72,7 @@ public:
         }
     }
 
-private:
-    int n;
-    const vector<int> &row_ptr;
-    const vector<int> &col_ind;
-    const vector<double> &orig_values;
-    vector<double> L_val;                    // значения L (строго нижний треугольник)
-    vector<double> U_val;                    // значения U (верхний треугольник с диагональю)
-    vector<unordered_map<int, int>> pos_map; // быстрый доступ по (строка, столбец)
-
-    void buildPositionMap()
+    void ILU0Preconditioner::buildPositionMap()
     {
         pos_map.resize(n);
         for (int i = 0; i < n; ++i)
@@ -102,13 +84,13 @@ private:
         }
     }
 
-    void decompose()
+    void ILU0Preconditioner::decompose()
     {
         // Копируем исходные значения в U_val
         U_val = orig_values;
 
         // Предварительно находим позиции диагоналей для всех строк
-        vector<int> diag_pos(n, -1);
+        std::vector<int> diag_pos(n, -1);
         for (int i = 0; i < n; ++i)
         {
             for (int jj = row_ptr[i]; jj < row_ptr[i + 1]; ++jj)
@@ -194,4 +176,4 @@ private:
             }
         }
     }
-};
+} // namespace dG_FEM

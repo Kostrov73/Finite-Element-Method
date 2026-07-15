@@ -1,42 +1,23 @@
-#pragma once
-#include <iostream>
-#include <set>
-#include <stdexcept>
-#include <string>
-
-#include "special_matrix.cpp"
-// #include "bound.cpp"
-#include "preconditioner.cpp"
+#include "system.hpp"
 
 #define COLOR_RED "\033[31m"
 #define COLOR_GREEN "\033[32m"
 #define COLOR_RESET "\033[0m"
 
-using namespace std;
-
-class System
+namespace dG_FEM
 {
-    GlobalMatrix gm;
-    int n;
+    System::System(const Grid &gr) : gm(gr), n(gm.get_n()), f(n), solution(n), n_elem(gr.get_num_elements()) {}
 
-    vector<double> f;
-    vector<double> solution;
-
-    int n_elem;
-
-public:
-    System(const Grid &gr) : gm(gr), n(gm.get_n()), f(n), solution(n), n_elem(gr.get_num_elements()) {}
-
-    void accountingConditions(const Grid &gr, double t)
+    void System::accountingConditions(const Grid &gr, double t)
     {
         // accountingSecondBoundaryConditions(gr);
         // accountingThirdBoundaryConditions(gr);
         // accountingFirstBoundaryConditions(gr, t);
     }
 
-    vector<double> solveStep(const Grid &gr, double t_prev, double t_curr,
-                             const vector<double> &u_prev,
-                             double tol, int max_iter)
+    std::vector<double> System::solveCNStep(const Grid &gr, double t_prev, double t_curr,
+                                            const std::vector<double> &u_prev,
+                                            double tol, int max_iter)
     {
         double dt = t_curr - t_prev;
 
@@ -48,12 +29,12 @@ public:
 
         generateAllConditions({{1, 2}, {}, {}});
 
-        // 2. Применяем МАТРИЧНЫЕ части ГУ к K (1 раз, т.к. lambda и v константы)
+        // 2. Применяем МАТРИЧНЫЕ части ГУ к K (1 раз, т.к. diffusion и drift константы)
         applyBoundaryConditionsToMatrix(gr, t_curr, K);
 
         // 3. Считаем ВЕКТОРНЫЕ части ГУ для t_prev и t_curr (усреднение по Кранку-Николсону)
-        vector<double> f_bc_prev(n, 0.0);
-        vector<double> f_bc_curr(n, 0.0);
+        std::vector<double> f_bc_prev(n, 0.0);
+        std::vector<double> f_bc_curr(n, 0.0);
         applyBoundaryConditionsToVector(gr, t_prev, f_bc_prev);
         applyBoundaryConditionsToVector(gr, t_curr, f_bc_curr);
 
@@ -62,27 +43,60 @@ public:
         GlobalMatrix B = M - (dt / 2.0) * K - (dt / 2.0) * R; // правая часть
 
         // 4. Собираем источники
-        vector<double> F_prev = assembleGlobalForce(gr, t_prev);
-        vector<double> F_curr = assembleGlobalForce(gr, t_curr);
+        std::vector<double> F_prev = assembleGlobalForce(gr, t_prev);
+        std::vector<double> F_curr = assembleGlobalForce(gr, t_curr);
 
         // 5. Формируем итоговую правую часть
-        vector<double> Bu = B * u_prev;
+        std::vector<double> Bu = B * u_prev;
         for (int i = 0; i < n; ++i)
             f[i] = Bu[i] + (dt / 2.0) * (F_curr[i] + F_prev[i] + f_bc_curr[i] + f_bc_prev[i]);
 
         // 6. Решаем систему
         ILU0Preconditioner precon(gm);
-        cout << "Solving..." << endl;
+        std::cout << "Solving..." << std::endl;
         solution = solveGMRES(1e-16, 1000, 20, precon);
 
         return solution;
     }
 
+    std::vector<double> System::solveGStep(const Grid &gr, double t_prev, double t_curr,
+                                           const std::vector<double> &u_prev,
+                                           double tol, int max_iter)
+    {
+        double dt = t_curr - t_prev;
+        GlobalMatrix M(gr), K(gr), R(gr);
+        M.assemblePureMass(gr, t_curr);
+        K.assembleConvectionMatrix(gr, t_curr);
+        K.assembleDeffusionMatrix(gr, t_curr);
+        R.assembleReactionMass(gr, t_curr);
+
+        // Implicit Euler: (M + dt*K + dt*R) u^{n+1} = M u^n + dt*F
+        gm = M + dt * K + dt * R; // левая часть
+        GlobalMatrix B = M;       // правая часть (только M!)
+
+        std::vector<double> F_curr = assembleGlobalForce(gr, t_curr);
+        std::vector<double> Bu = B * u_prev;
+
+        for (int i = 0; i < n; ++i)
+            f[i] = Bu[i] + dt * F_curr[i];
+
+        // Граничные условия
+        applyBoundaryConditionsToMatrix(gr, t_curr, K);
+        std::vector<double> f_bc_curr(n, 0.0);
+        applyBoundaryConditionsToVector(gr, t_curr, f_bc_curr);
+        for (int i = 0; i < n; ++i)
+            f[i] += dt * f_bc_curr[i];
+
+        ILU0Preconditioner precon(gm);
+        solution = solveGMRES(1e-14, 1000, 20, precon);
+        return solution;
+    }
+
     // Применяет ТОЛЬКО матричные части SIPG Dirichlet и Upwind к матрице K
     // (не зависит от g_val, поэтому вызывается 1 раз за шаг)
-    void applyBoundaryConditionsToMatrix(const Grid &grid, double t, GlobalMatrix &K)
+    void System::applyBoundaryConditionsToMatrix(const Grid &grid, double t, GlobalMatrix &K)
     {
-        ifstream in("tests/boundary_conditions_1.txt");
+        std::ifstream in("data/boundary_conditions_1.txt");
         if (!in.is_open())
             return;
 
@@ -113,7 +127,7 @@ public:
             double h = elem->computeJacobi(grid.nodes);
 
             // === ДИФФУЗИЯ: матричная часть SIPG Dirichlet ===
-            double lambda_val = lambda(area, coord);
+            double lambda_val = diffusion(area, coord);
             if (std::abs(lambda_val) > 1e-15)
             {
                 double sigma_penalty = 2.0 * (p + 1) * (p + 1);
@@ -140,7 +154,7 @@ public:
             }
 
             // === КОНВЕКЦИЯ: матричная часть Upwind (входящий поток) ===
-            double v_face = v(coord);
+            double v_face = drift(coord);
             double vn = v_face * n_face;
             if (std::abs(v_face) > 1e-15 && vn < 0)
             {
@@ -161,9 +175,9 @@ public:
 
     // Применяет ТОЛЬКО векторные части SIPG Dirichlet и Upwind к вектору f_bc
     // (зависит от g_val, поэтому вызывается для t_prev и t_curr отдельно)
-    void applyBoundaryConditionsToVector(const Grid &grid, double t, vector<double> &f_bc)
+    void System::applyBoundaryConditionsToVector(const Grid &grid, double t, std::vector<double> &f_bc)
     {
-        ifstream in("tests/boundary_conditions_1.txt");
+        std::ifstream in("data/boundary_conditions_1.txt");
         if (!in.is_open())
             return;
 
@@ -194,7 +208,7 @@ public:
             double h = elem->computeJacobi(grid.nodes);
 
             // === ДИФФУЗИЯ: векторная часть SIPG Dirichlet ===
-            double lambda_val = lambda(area, coord);
+            double lambda_val = diffusion(area, coord);
             if (std::abs(lambda_val) > 1e-15)
             {
                 double g_val = g(area, coord, t);
@@ -214,7 +228,7 @@ public:
             }
 
             // === КОНВЕКЦИЯ: векторная часть Upwind (входящий поток) ===
-            double v_face = v(coord);
+            double v_face = drift(coord);
             double vn = v_face * n_face;
             if (std::abs(v_face) > 1e-15 && vn < 0)
             {
@@ -229,7 +243,7 @@ public:
         }
     }
 
-    void solveStationary(const Grid &gr, double t)
+    void System::solveStationary(const Grid &gr, double t)
     {
         // 1. Собираем матрицы (конвекция, диффузия, масса)
         gm.assembleConvectionMatrix(gr, t);
@@ -244,55 +258,55 @@ public:
 
         // 4. Решаем систему
         ILU0Preconditioner precon(gm); // строим ILU0-разложение
-        cout << "Sonlving..." << endl;
+        std::cout << "Sonlving..." << std::endl;
         solution = solveGMRES(1e-14, 1000, 20, precon);
     }
 
-    void outputSolutionInFile(const string &filename)
+    void System::outputSolutionInFile(const std::string &filename)
     {
-        ofstream out(filename);
+        std::ofstream out(filename);
         if (!out.is_open())
         {
-            throw runtime_error("Не удалось создать файл: " + filename);
+            throw std::runtime_error("Не удалось создать файл: " + filename);
         }
         for (double i : solution)
-            out << setprecision(14) << i << endl;
+            out << std::setprecision(14) << i << std::endl;
     }
 
-    void printRightPart()
+    void System::printRightPart()
     {
-        cout << endl;
+        std::cout << std::endl;
         for (auto i : f)
-            cout << i << " ";
-        cout << endl;
+            std::cout << i << " ";
+        std::cout << std::endl;
     }
 
-    void printGlobalMatrix()
+    void System::printGlobalMatrix()
     {
         gm.print();
     }
 
-    void printSolution()
+    void System::printSolution()
     {
         for (auto i : solution)
-            cout << setprecision(14) << i << " ";
-        cout << endl;
+            std::cout << std::setprecision(14) << i << " ";
+        std::cout << std::endl;
     }
 
-    void printSolutionWithError(const Grid &grid, double t)
+    void System::printSolutionWithError(const Grid &grid, double t)
     {
-        cout << "SOLUTION (DG method)" << endl;
-        cout << string(85, '=') << endl;
-        cout << setw(6) << "DOF"
-             << setw(12) << "x"
-             << setw(15) << "Numerical"
-             << setw(15) << "Analytical"
-             << setw(15) << "Error" << endl;
-        cout << string(85, '-') << endl;
+        std::cout << "SOLUTION (DG method)" << std::endl;
+        std::cout << std::string(85, '=') << std::endl;
+        std::cout << std::setw(6) << "DOF"
+                  << std::setw(12) << "x"
+                  << std::setw(15) << "Numerical"
+                  << std::setw(15) << "Analytical"
+                  << std::setw(15) << "Error" << std::endl;
+        std::cout << std::string(85, '-') << std::endl;
 
-        set<int> printed_dofs;
+        std::set<int> printed_dofs;
 
-        cout << fixed;
+        std::cout << std::fixed;
         for (const auto &elem : grid.elements)
         {
             auto dof_indices = elem.get_global_dof();
@@ -320,26 +334,26 @@ public:
 
                 // Численное и аналитическое решения
                 double num_sol = solution[dof];
-                double ana_sol = true_function(x, t);
+                double ana_sol = exact_solution(x, t);
                 double error = fabs(num_sol - ana_sol);
 
                 // Форматированный вывод
-                cout << setw(6) << dof
-                     << setw(12) << setprecision(4) << x
-                     << setw(15) << setprecision(8) << num_sol
-                     << setw(15) << setprecision(8) << ana_sol;
+                std::cout << std::setw(6) << dof
+                          << std::setw(12) << std::setprecision(4) << x
+                          << std::setw(15) << std::setprecision(8) << num_sol
+                          << std::setw(15) << std::setprecision(8) << ana_sol;
 
                 if (error <= 1e-14)
-                    cout << setw(15) << COLOR_GREEN << scientific << setprecision(2) << 0.0 << COLOR_RESET << endl;
+                    std::cout << std::setw(15) << COLOR_GREEN << std::scientific << std::setprecision(2) << 0.0 << COLOR_RESET << std::endl;
                 else
-                    cout << setw(15) << COLOR_RED << scientific << setprecision(2) << error << COLOR_RESET << endl;
-                cout << fixed;
+                    std::cout << std::setw(15) << COLOR_RED << std::scientific << std::setprecision(2) << error << COLOR_RESET << std::endl;
+                std::cout << std::fixed;
             }
         }
-        cout << string(85, '=') << fixed << endl;
+        std::cout << std::string(85, '=') << std::fixed << std::endl;
     }
 
-    double computeL2Error(const Grid &grid, double t) const
+    double System::computeL2Error(const Grid &grid, double t) const
     {
         double error_sq = 0.0;
         double volume = 0.0;
@@ -363,7 +377,7 @@ public:
                 double x = x_left + xi * detJ;
 
                 // Точное решение
-                double u_exact = true_function(x, t);
+                double u_exact = exact_solution(x, t);
 
                 // Численное решение
                 double u_num = 0.0;
@@ -382,16 +396,16 @@ public:
         return sqrt(error_sq / volume);
     }
 
-    vector<double> fillRightPart(const Grid &grid, int index, double t)
+    std::vector<double> System::fillRightPart(const Grid &grid, int index, double t)
     {
         const Element &element = grid.elements[index];
         int p = element.get_order();
 
-        vector<double> res(p + 1, 0.0);
+        std::vector<double> res(p + 1, 0.0);
 
         double x_left = grid.nodes[element.get_node_indices()[0]].get_coordinate();
 
-        // vector<double> x_coord;
+        // std::vector<double> x_coord;
         // double coord;
 
         // for (int node_index : element.get_node_indices())
@@ -410,7 +424,7 @@ public:
             double weight = weights[q]; // Точки и веса для численного интегрирования по Гауссу
 
             // Значения базисных функций в точке Гаусса
-            vector<double> psi_values(p + 1);
+            std::vector<double> psi_values(p + 1);
             for (int i = 0; i < p + 1; i++)
                 psi_values[i] = element.value_of_i_func(i, xi);
 
@@ -419,7 +433,7 @@ public:
 
             double x_value = x_left + xi * detJ;
 
-            double f_val = right_part(x_value, t);
+            double f_val = source(x_value, t);
             for (int ii = 0; ii < p + 1; ++ii)
                 res[ii] += f_val * psi_values[ii] * weight * detJ;
         }
@@ -427,9 +441,9 @@ public:
         return res;
     }
 
-    vector<double> assembleGlobalForce(const Grid &grid, double t)
+    std::vector<double> System::assembleGlobalForce(const Grid &grid, double t)
     {
-        vector<double> local_force(n, 0.0), return_force(n, 0.0);
+        std::vector<double> local_force(n, 0.0), return_force(n, 0.0);
         for (int i = 0; i < grid.elements.size(); i++)
         {
             local_force = fillRightPart(grid, i, t);
@@ -447,12 +461,12 @@ public:
 
     // void accountingThirdBoundaryConditions(const Grid &grid)
     // {
-    //     ifstream in("tests/boundary_conditions_3.txt");
+    //     ifstream in("data/boundary_conditions_3.txt");
     //     if (!in.is_open())
-    //         throw runtime_error("Не удалось открыть файл: tests/boundary_conditions_3.txt");
+    //         throw runtime_error("Не удалось открыть файл: data/boundary_conditions_3.txt");
 
     //     int num_faces, area;
-    //     vector<int> nodes(4);
+    //     std::vector<int> nodes(4);
     //     in >> num_faces;
 
     //     for (int face_idx = 0; face_idx < num_faces; face_idx++)
@@ -463,7 +477,7 @@ public:
     //         // Заполняем bound_type и value
     //         determineFaceType(nodes, grid, bound);
 
-    //         vector<double> x_coord, y_coord, z_coord, coord(3);
+    //         std::vector<double> x_coord, y_coord, z_coord, coord(3);
 
     //         for (int node_index : nodes)
     //         {
@@ -477,8 +491,8 @@ public:
     //         x.set_coefficients(x_coord);
 
     //         // Численное интегрирование (квадратура Гаусса 3×3×3)
-    //         vector<double> gauss_points = {0.1127016653792583, 0.5, 0.8872983346207417}; // точки для [0,1]
-    //         vector<double> weights = {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0};
+    //         std::vector<double> gauss_points = {0.1127016653792583, 0.5, 0.8872983346207417}; // точки для [0,1]
+    //         std::vector<double> weights = {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0};
 
     //         double loc_xi1, loc_xi2, weight;
     //         // Для другого метода поменять вес
@@ -491,7 +505,7 @@ public:
 
     //                 weight = weights[i] * weights[j];
 
-    //                 vector<double> psi_values(4);
+    //                 std::vector<double> psi_values(4);
 
     //                 //  Значения базисных функций в точке Гаусса
     //                 for (int ii = 0; ii < 4; ii++)
@@ -521,12 +535,12 @@ public:
 
     // void accountingSecondBoundaryConditions(const Grid &grid)
     // {
-    //     ifstream in("tests/boundary_conditions_2.txt");
+    //     ifstream in("data/boundary_conditions_2.txt");
     //     if (!in.is_open())
-    //         throw runtime_error("Не удалось открыть файл: tests/boundary_conditions_2.txt");
+    //         throw runtime_error("Не удалось открыть файл: data/boundary_conditions_2.txt");
 
     //     int num_faces, area;
-    //     vector<int> nodes(4);
+    //     std::vector<int> nodes(4);
     //     in >> num_faces;
 
     //     for (int face_idx = 0; face_idx < num_faces; face_idx++)
@@ -537,9 +551,9 @@ public:
     //         // Заполняем bound_type и value
     //         determineFaceType(nodes, grid, bound);
 
-    //         // vector<FiniteFunctions> funcs = getGlobalFunctions(grid, nodes);
+    //         // std::vector<FiniteFunctions> funcs = getGlobalFunctions(grid, nodes);
 
-    //         vector<double> x_coord, y_coord, z_coord, coord(3);
+    //         std::vector<double> x_coord, y_coord, z_coord, coord(3);
 
     //         for (int node_index : nodes)
     //         {
@@ -557,8 +571,8 @@ public:
     //         z.set_coefficients(z_coord);
 
     //         // Численное интегрирование (квадратура Гаусса 3×3×3)
-    //         vector<double> gauss_points = {0.1127016653792583, 0.5, 0.8872983346207417}; // точки для [0,1]
-    //         vector<double> weights = {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0};
+    //         std::vector<double> gauss_points = {0.1127016653792583, 0.5, 0.8872983346207417}; // точки для [0,1]
+    //         std::vector<double> weights = {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0};
 
     //         double loc_xi1, loc_xi2, weight;
     //         // Для другого метода поменять вес
@@ -571,7 +585,7 @@ public:
 
     //                 weight = weights[i] * weights[j];
 
-    //                 vector<double> psi_values(4);
+    //                 std::vector<double> psi_values(4);
 
     //                 //  Значения базисных функций в точке Гаусса
     //                 for (int ii = 0; ii < 4; ii++)
@@ -593,14 +607,14 @@ public:
     //     }
     // }
 
-    void generateAllConditions(vector<vector<int>> conditions)
+    void System::generateAllConditions(std::vector<std::vector<int>> conditions)
     {
-        // out << (x_elem * y_elem) * 2 + (x_elem * z_elem) * 2 + (y_elem * z_elem) * 2 << endl;
+        // out << (x_elem * y_elem) * 2 + (x_elem * z_elem) * 2 + (y_elem * z_elem) * 2 << std::endl;
 
         for (int ii = 0; ii < 3; ii++)
         {
-            string filename = "tests/boundary_conditions_" + to_string((ii + 1)) + ".txt";
-            ofstream out(filename);
+            std::string filename = "data/boundary_conditions_" + std::to_string((ii + 1)) + ".txt";
+            std::ofstream out(filename);
             int counter = 0;
             for (int side : conditions[ii])
             {
@@ -610,7 +624,7 @@ public:
                 case 2:
                     // Left/Right
                     {
-                        out << n_elem * (side - 1) << " " << side << endl;
+                        out << n_elem * (side - 1) << " " << side << std::endl;
 
                         counter++;
 
@@ -619,19 +633,19 @@ public:
                 }
             }
             out.close();
-            ifstream in(filename);
-            string content((istreambuf_iterator<char>(in)),
-                           istreambuf_iterator<char>());
+            std::ifstream in(filename);
+            std::string content((std::istreambuf_iterator<char>(in)),
+                                std::istreambuf_iterator<char>());
             in.close();
 
-            ofstream fout(filename);
-            fout << counter << endl
+            std::ofstream fout(filename);
+            fout << counter << std::endl
                  << content;
         }
     }
 
     // Вспомогательная функция для скалярного произведения
-    static double dotProduct(const vector<double> &a, const vector<double> &b)
+    double System::dotProduct(const std::vector<double> &a, const std::vector<double> &b)
     {
         double result = 0.0;
         for (size_t i = 0; i < a.size(); ++i)
@@ -639,11 +653,8 @@ public:
         return result;
     }
 
-    static double vectorNorm(const vector<double> &v)
+    double System::vectorNorm(const std::vector<double> &drift)
     {
-        return sqrt(dotProduct(v, v));
+        return sqrt(dotProduct(drift, drift));
     }
-
-    vector<double> solveGMRES(double eps, int max_iter, int m);
-    vector<double> solveGMRES(double eps, int max_iter, int m, ILU0Preconditioner &M);
-};
+} // namespace dG_FEM

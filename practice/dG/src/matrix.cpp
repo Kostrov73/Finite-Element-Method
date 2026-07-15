@@ -1,30 +1,20 @@
-#pragma once
-#include <iostream>
-#include <cmath>
-#include <vector>
-#include <set>
-#include <fstream>
+#include "matrix.hpp"
 
-using namespace std;
-
-class Matrix
+namespace dG_FEM
 {
-public:
-    vector<vector<double>> data;
-
-    Matrix(int rows, int cols) : data(rows, vector<double>(cols, 0)) {}
-    Matrix(const vector<vector<double>> &input) : data(input) {}
+    Matrix::Matrix(int rows, int cols) : data(rows, std::vector<double>(cols, 0.0)) {}
+    Matrix::Matrix(const std::vector<std::vector<double>> &input) : data(input) {}
 
     // Операторы доступа
-    vector<double> &operator[](int i) { return data[i]; }
-    const vector<double> &operator[](int i) const { return data[i]; }
+    std::vector<double> &Matrix::operator[](int i) { return data[i]; }
+    const std::vector<double> &Matrix::operator[](int i) const { return data[i]; }
 
-    int rows() const { return data.size(); }
-    int cols() const { return data.empty() ? 0 : data[0].size(); }
-    bool isSquare() const { return rows() == cols(); }
+    int Matrix::rows() const { return data.size(); }
+    int Matrix::cols() const { return data.empty() ? 0 : data[0].size(); }
+    bool Matrix::isSquare() const { return rows() == cols(); }
 
     // Базовые операции
-    Matrix operator+(const Matrix &other) const
+    Matrix Matrix::operator+(const Matrix &other) const
     {
         Matrix result(rows(), cols());
         for (int i = 0; i < rows(); i++)
@@ -33,7 +23,7 @@ public:
         return result;
     }
 
-    Matrix operator-(const Matrix &other) const
+    Matrix Matrix::operator-(const Matrix &other) const
     {
         Matrix result(rows(), cols());
         for (int i = 0; i < rows(); i++)
@@ -42,7 +32,7 @@ public:
         return result;
     }
 
-    Matrix operator*(const Matrix &other) const
+    Matrix Matrix::operator*(const Matrix &other) const
     {
         Matrix result(rows(), other.cols());
         for (int i = 0; i < rows(); i++)
@@ -52,7 +42,7 @@ public:
         return result;
     }
 
-    Matrix operator*(double scalar) const
+    Matrix Matrix::operator*(double scalar) const
     {
         Matrix result(rows(), cols());
         for (int i = 0; i < rows(); i++)
@@ -61,13 +51,13 @@ public:
         return result;
     }
 
-    friend Matrix operator*(double scalar, const Matrix &m)
+    Matrix operator*(double scalar, const Matrix &m)
     {
         return m * scalar;
     }
 
     // Транспонирование
-    Matrix transpose() const
+    Matrix Matrix::transpose() const
     {
         Matrix result(cols(), rows());
         for (int i = 0; i < rows(); i++)
@@ -77,7 +67,7 @@ public:
     }
 
     // Определитель (рекурсивно)
-    double determinant() const
+    double Matrix::determinant() const
     {
         int n = rows();
         if (n == 1)
@@ -104,12 +94,12 @@ public:
     }
 
     // Обратная матрица
-    Matrix inverse() const
+    Matrix Matrix::inverse() const
     {
         int n = rows();
         double det = determinant();
-        if (abs(det) < 1e-15)
-            throw runtime_error("Matrix is singular");
+        if (std::abs(det) < 1e-15)
+            throw std::runtime_error("Matrix is singular");
 
         Matrix inv(n, n);
         for (int i = 0; i < n; i++)
@@ -135,27 +125,27 @@ public:
     }
 
     // Вспомогательные методы
-    vector<double> getRow(int i) const { return data[i]; }
-    vector<double> getCol(int j) const
+    std::vector<double> Matrix::getRow(int i) const { return data[i]; }
+    std::vector<double> Matrix::getCol(int j) const
     {
-        vector<double> col(rows());
+        std::vector<double> col(rows());
         for (int i = 0; i < rows(); i++)
             col[i] = data[i][j];
         return col;
     }
 
-    void print() const
+    void Matrix::print() const
     {
         for (const auto &row : data)
         {
             for (double val : row)
-                cout << val << " ";
-            cout << endl;
+                std::cout << val << " ";
+            std::cout << std::endl;
         }
     }
 
     // Добавление вектора к строке матрицы
-    Matrix &add_vector_to_row(int row, const vector<double> &vec, double factor = 1.0)
+    Matrix &Matrix::add_vector_to_row(int row, const std::vector<double> &vec, double factor = 1.0)
     {
         for (int j = 0; j < cols() && j < vec.size(); j++)
         {
@@ -164,7 +154,7 @@ public:
         return *this;
     }
 
-    Matrix &zero()
+    Matrix &Matrix::zero()
     {
         for (auto &row : data)
         {
@@ -172,7 +162,7 @@ public:
         }
         return *this;
     }
-    Matrix &resize(int newRows, int newCols)
+    Matrix &Matrix::resize(int newRows, int newCols)
     {
         // Изменяем количество строк
         data.resize(newRows);
@@ -183,31 +173,20 @@ public:
         }
         return *this;
     }
-};
 
-class SparseMatrix
-{
-protected:
-    int n;
-    vector<double> values;   // ненулевые значения
-    vector<int> col_indices; // индексы столбцов
-    vector<int> row_ptr;     // указатели на строки
-
-public:
-    // Default constructor
-    SparseMatrix() : n(0) {}
+    SparseMatrix::SparseMatrix() : n(0) {}
 
     // Constructor with size
-    SparseMatrix(int size) : n(size)
+    SparseMatrix::SparseMatrix(int size) : n(size)
     {
         row_ptr.resize(n + 1, 0);
     }
 
     // Copy constructor
-    SparseMatrix(const SparseMatrix &other)
+    SparseMatrix::SparseMatrix(const SparseMatrix &other)
         : n(other.n), values(other.values), col_indices(other.col_indices), row_ptr(other.row_ptr) {}
 
-    SparseMatrix &operator=(const SparseMatrix &other)
+    SparseMatrix &SparseMatrix::operator=(const SparseMatrix &other)
     {
         if (this != &other)
         {
@@ -219,11 +198,11 @@ public:
         return *this;
     }
 
-    vector<double> operator*(const vector<double> &x) const
+    std::vector<double> SparseMatrix::operator*(const std::vector<double> &x) const
     {
         if (x.size() != n)
-            throw out_of_range("Vector size doe's not fit matrix indeces");
-        vector<double> result(n, 0.0);
+            throw std::out_of_range("Vector size doe's not fit matrix indeces");
+        std::vector<double> result(n, 0.0);
 
         for (int i = 0; i < n; ++i)
         {
@@ -238,7 +217,7 @@ public:
     }
 
     // Умножение матрицы на вектор
-    void fast_multiply(const vector<double> &x, vector<double> &result) const
+    void SparseMatrix::fast_multiply(const std::vector<double> &x, std::vector<double> &result) const
     {
         for (int i = 0; i < n; ++i)
         {
@@ -250,7 +229,7 @@ public:
         }
     }
 
-    double get(int i, int j) const
+    double SparseMatrix::get(int i, int j) const
     {
         for (int k = row_ptr[i]; k < row_ptr[i + 1]; ++k)
         {
@@ -263,22 +242,22 @@ public:
     }
 
     // Метод для вывода матрицы
-    void print() const
+    void SparseMatrix::print() const
     {
         for (int i = 0; i < n; ++i)
         {
             for (int j = 0; j < n; ++j)
             {
-                cout << get(i, j) << " ";
+                std::cout << get(i, j) << " ";
             }
-            cout << endl;
+            std::cout << std::endl;
         }
     }
 
-    void set_to(int i, int j, double value)
+    void SparseMatrix::set_to(int i, int j, double value)
     {
         if (i < 0 || i >= n || j < 0 || j >= n)
-            throw out_of_range("Matrix indices out of range");
+            throw std::out_of_range("Matrix indices out of range");
 
         int pos = row_ptr[i];
         while (pos < row_ptr[i + 1] && col_indices[pos] < j)
@@ -305,10 +284,10 @@ public:
         }
     }
 
-    void add_to(int i, int j, double value)
+    void SparseMatrix::add_to(int i, int j, double value)
     {
         if (i < 0 || i >= n || j < 0 || j >= n)
-            throw out_of_range("Matrix indices out of range");
+            throw std::out_of_range("Matrix indices out of range");
 
         if (value == 0.0)
             return; // Ничего не делаем, если добавляем ноль
@@ -340,7 +319,7 @@ public:
         }
     }
 
-    void zeroRow(int row)
+    void SparseMatrix::zeroRow(int row)
     {
         if (row < 0 || row >= n)
             return;
@@ -356,10 +335,10 @@ public:
             row_ptr[i] -= count;
     }
 
-    SparseMatrix operator+(const SparseMatrix &other) const
+    SparseMatrix SparseMatrix::operator+(const SparseMatrix &other) const
     {
         if (n != other.n)
-            throw invalid_argument("Matrix dimensions do not match for addition");
+            throw std::invalid_argument("Matrix dimensions do not match for addition");
 
         SparseMatrix result(*this); // Start with a copy of this matrix
 
@@ -377,10 +356,10 @@ public:
     }
 
     // Subtraction operator for SparseMatrix
-    SparseMatrix operator-(const SparseMatrix &other) const
+    SparseMatrix SparseMatrix::operator-(const SparseMatrix &other) const
     {
         if (n != other.n)
-            throw invalid_argument("Matrix dimensions do not match for subtraction");
+            throw std::invalid_argument("Matrix dimensions do not match for subtraction");
 
         SparseMatrix result(*this); // Start with a copy of this matrix
 
@@ -398,7 +377,7 @@ public:
     }
 
     // Scalar multiplication
-    SparseMatrix operator*(double scalar) const
+    SparseMatrix SparseMatrix::operator*(double scalar) const
     {
         SparseMatrix result(*this); // Start with a copy of this matrix
 
@@ -412,13 +391,14 @@ public:
     }
 
     // Friend function for scalar multiplication (scalar * matrix)
-    friend SparseMatrix operator*(double scalar, const SparseMatrix &matrix)
+    SparseMatrix operator*(double scalar, const SparseMatrix &matrix)
     {
         return matrix * scalar;
     }
 
     // Доступ к данным в формате CSR
-    const vector<double> &getValues() const { return values; }
-    const vector<int> &getRowPtr() const { return row_ptr; }
-    const vector<int> &getColInd() const { return col_indices; }
-};
+    const std::vector<double> &SparseMatrix::getValues() const { return values; }
+    const std::vector<int> &SparseMatrix::getRowPtr() const { return row_ptr; }
+    const std::vector<int> &SparseMatrix::getColInd() const { return col_indices; }
+
+} // namespace dG_FEM

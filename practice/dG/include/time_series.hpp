@@ -20,7 +20,7 @@ namespace dG_FEM
 
         TimeSeries(double start, double end, int n, double q = 1.0);
 
-        void solve(const Grid &gr, const Problem& problem, double tol = 1e-14, int max_iter = 1000);
+        void solve(const Grid &gr, const Problem &problem, double tol = 1e-14, int max_iter = 1000);
 
         const std::vector<std::vector<double>> &getSolutions() const;
 

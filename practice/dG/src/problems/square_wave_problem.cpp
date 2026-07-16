@@ -8,7 +8,7 @@ namespace dG_FEM
     double SquareWaveProblem::exact_solution(double x, double t) const
     {
         double x_shift = x - V_CONVECTION * t;
-        if (x_shift >= PULSE_LEFT - 1e-12 && x_shift <= PULSE_RIGHT + 1e-12)
+        if (x_shift >= PULSE_LEFT + 1e-12 && x_shift <= PULSE_RIGHT + 1e-12)
             return PULSE_HEIGHT;
         return 0.0;
     }

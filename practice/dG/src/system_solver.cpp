@@ -1,5 +1,9 @@
 #include "system.hpp"
 
+#include "logger.hpp"
+
+#include <spdlog/spdlog.h>
+
 namespace dG_FEM
 {
     // ---------- GMRES(m) с ПРАВЫМ предобуславливанием ----------
@@ -21,7 +25,7 @@ namespace dG_FEM
             double beta = vectorNorm(r);
             if (beta / f_norm < eps)
             {
-                std::cout << "GMRES converged in " << outer << " restart(s)\n";
+                Logger::logConvergence(outer);
                 return x;
             }
 
@@ -131,11 +135,11 @@ namespace dG_FEM
             double residual = vectorNorm(new_r);
             if (residual / f_norm < eps)
             {
-                std::cout << "GMRES converged after " << outer + 1 << " restart(s)\n";
+                Logger::logConvergence(outer + 1);
                 return x;
             }
         }
-        std::cerr << "GMRES did not converge\n";
+        spdlog::error("GMRES did not converge");
         return x;
     }
 

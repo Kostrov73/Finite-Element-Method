@@ -1,10 +1,13 @@
 #include "time_series.hpp"
 
+#include "logger.hpp"
+
 #include <iomanip>
 #include <cmath>
 #include <fstream>
 #include <stdexcept>
 #include <filesystem>
+#include <spdlog/spdlog.h>
 
 namespace dG_FEM
 {
@@ -52,7 +55,7 @@ namespace dG_FEM
         }
     }
 
-    void TimeSeries::solve(const Grid &gr, const Problem& problem, double tol, int max_iter)
+    void TimeSeries::solve(const Grid &gr, const Problem &problem, double tol, int max_iter)
     {
         dG_FEM::System system(gr);
 
@@ -64,8 +67,9 @@ namespace dG_FEM
         {
             std::vector<double> u = system.solveCNStep(gr, times[i - 1], times[i],
                                                        solutions.back(), problem, tol, max_iter);
+
             // system.printSolutionWithError(gr, times[i]);
-            std::cout << std::setprecision(5) << std::scientific << system.computeL2Error(gr, times[i], problem) << std::fixed << std::endl;
+            Logger::logStep(i, times[i], system.computeL2Error(gr, times[i], problem));
             solutions.push_back(u);
         }
     }

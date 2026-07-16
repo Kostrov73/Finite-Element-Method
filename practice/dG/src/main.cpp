@@ -3,11 +3,14 @@
 #include "grid.hpp"
 #include "time_series.hpp"
 #include "problems/problem_factory.hpp"
+#include "logger.hpp"
 
 int main()
 {
+    dG_FEM::Logger::init();
+    
     dG_FEM::Grid gr;
-    gr.refill(0, 1, 5, 1);
+    gr.refill(0, 1, 65, 1);
 
     dG_FEM::TimeSeries ts(0.0, 1.0, 21);
 

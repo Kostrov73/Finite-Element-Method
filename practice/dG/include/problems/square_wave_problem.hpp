@@ -9,7 +9,7 @@ namespace dG_FEM
     {
         // Параметры прямоугольного импульса
         static constexpr double PULSE_LEFT = 0.25;
-        static constexpr double PULSE_RIGHT = 0.50;
+        static constexpr double PULSE_RIGHT = 0.35;
         static constexpr double PULSE_HEIGHT = 1.0;
         static constexpr double V_CONVECTION = 1.0; // Скорость переноса вправо
     public:

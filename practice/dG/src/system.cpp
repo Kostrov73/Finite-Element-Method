@@ -1,5 +1,8 @@
 #include "system.hpp"
 
+#include <spdlog/spdlog.h>
+#include <spdlog/sinks/basic_file_sink.h> // Если хотите писать в файл
+
 #define COLOR_RED "\033[31m"
 #define COLOR_GREEN "\033[32m"
 #define COLOR_RESET "\033[0m"
@@ -53,7 +56,6 @@ namespace dG_FEM
 
         // 6. Решаем систему
         ILU0Preconditioner precon(gm);
-        std::cout << "Solving..." << std::endl;
         solution = solveGMRES(1e-16, 1000, 20, precon);
 
         return solution;

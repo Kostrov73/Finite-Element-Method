@@ -20,6 +20,8 @@ namespace dG_FEM
 
         TimeSeries(double start, double end, int n, double q = 1.0);
 
+        int getTimeSize();
+
         void solve(const Grid &gr, const Problem &problem, double tol = 1e-14, int max_iter = 1000);
 
         const std::vector<std::vector<double>> &getSolutions() const;
@@ -27,5 +29,9 @@ namespace dG_FEM
         void printSolution();
 
         void printSolutionInFile(const std::string &filename);
+
+        void exportSolutionToVTK(const Grid &grid, int i, const std::string &filename) const;
+
+        void exportAllToVTK(const Grid &grid, const std::string &base_filename = "../output/vtk_files/solution") const;
     };
 } // namespace dG_FEM

@@ -8,7 +8,7 @@
 int main()
 {
     dG_FEM::Logger::init();
-    
+
     dG_FEM::Grid gr;
     gr.refill(0, 1, 65, 1);
 
@@ -18,5 +18,7 @@ int main()
 
     ts.solve(gr, *problem);
     ts.printSolutionInFile("solution.txt");
+
+    ts.exportAllToVTK(gr);
     return 0;
 }

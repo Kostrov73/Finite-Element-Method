@@ -55,6 +55,11 @@ namespace dG_FEM
         }
     }
 
+    int TimeSeries::getTimeSize()
+    {
+        return times.size();
+    }
+
     void TimeSeries::solve(const Grid &gr, const Problem &problem, double tol, int max_iter)
     {
         dG_FEM::System system(gr);

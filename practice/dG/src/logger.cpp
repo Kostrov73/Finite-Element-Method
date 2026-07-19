@@ -3,20 +3,25 @@
 namespace dG_FEM
 {
     void Logger::init(const std::string &log_file,
-                      spdlog::level::level_enum level)
+                      spdlog::level::level_enum level,
+                      bool enable_console)
     {
-        auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
-        auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(log_file, true);
+        std::vector<spdlog::sink_ptr> sinks;
 
-        std::vector<spdlog::sink_ptr> sinks{console_sink, file_sink};
+        if (enable_console)
+        {
+            auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+            sinks.push_back(console_sink);
+        }
+        auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(log_file, true);
+        sinks.push_back(file_sink);
+        
         auto logger = std::make_shared<spdlog::logger>("dG_FEM", sinks.begin(), sinks.end());
 
         spdlog::set_default_logger(logger);
         spdlog::set_level(level);
         spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] %v");
         spdlog::flush_on(spdlog::level::warn);
-
-        spdlog::info("=== DG Solver Started ===");
     }
 
     void Logger::setLevel(spdlog::level::level_enum level)
@@ -47,7 +52,7 @@ namespace dG_FEM
     void Logger::logConvergence(int iters)
     {
         spdlog::debug("GMRES converged in {} iterations",
-                       iters);
+                      iters);
     }
 
 } // namespace dG_FEM

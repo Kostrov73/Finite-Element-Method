@@ -6,7 +6,7 @@
 #include <spdlog/sinks/basic_file_sink.h>
 
 #include <vector>
-#include <memory> 
+#include <memory>
 
 namespace dG_FEM
 {
@@ -14,7 +14,8 @@ namespace dG_FEM
     {
     public:
         static void init(const std::string &log_file = "solver.log",
-                         spdlog::level::level_enum level = spdlog::level::info);
+                         spdlog::level::level_enum level = spdlog::level::info,
+                         bool enable_console = true);
 
         static void setLevel(spdlog::level::level_enum level);
 

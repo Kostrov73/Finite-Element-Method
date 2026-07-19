@@ -5,11 +5,16 @@
 
 namespace dG_FEM
 {
+
+    // Реализация конструктора
+    SquareWaveProblem::SquareWaveProblem(double left, double right, double height, double v_conv)
+        : pulse_left_(left), pulse_right_(right), pulse_height_(height), v_convection_(v_conv) {}
+
     double SquareWaveProblem::exact_solution(double x, double t) const
     {
-        double x_shift = x - V_CONVECTION * t;
-        if (x_shift >= PULSE_LEFT + 1e-12 && x_shift <= PULSE_RIGHT + 1e-12)
-            return PULSE_HEIGHT;
+        double x_shift = x - v_convection_ * t;
+        if (x_shift >= pulse_left_ - 1e-12 && x_shift <= pulse_right_ + 1e-12)
+            return pulse_height_;
         return 0.0;
     }
 
@@ -20,7 +25,7 @@ namespace dG_FEM
     double SquareWaveProblem::diffusion(int idx, double x) const { return 0.0; }
 
     // Скорость конвекции (постоянная, перенос вправо)
-    double SquareWaveProblem::drift(double x) const { return V_CONVECTION; }
+    double SquareWaveProblem::drift(double x) const { return v_convection_; }
 
     // Коэффициент реакции (отсутствует)
     double SquareWaveProblem::reaction(int idx, double x) const { return 0.0; }
@@ -61,8 +66,8 @@ namespace dG_FEM
 
                 // Задаем значения в узлах.
                 // DG метод позволяет DOF на границе элемента иметь разные значения слева и справа.
-                if (x_phys >= PULSE_LEFT - 1e-12 && x_phys <= PULSE_RIGHT + 1e-12)
-                    u0[current_dof] = PULSE_HEIGHT;
+                if (x_phys >= pulse_left_ - 1e-12 && x_phys <= pulse_right_ + 1e-12)
+                    u0[current_dof] = pulse_height_;
                 else
                     u0[current_dof] = 0.0;
 

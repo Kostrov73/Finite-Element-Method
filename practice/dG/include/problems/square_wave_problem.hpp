@@ -7,12 +7,17 @@ namespace dG_FEM
 {
     class SquareWaveProblem : public Problem
     {
-        // Параметры прямоугольного импульса
-        static constexpr double PULSE_LEFT = 0.25;
-        static constexpr double PULSE_RIGHT = 0.35;
-        static constexpr double PULSE_HEIGHT = 1.0;
-        static constexpr double V_CONVECTION = 1.0; // Скорость переноса вправо
+    private:
+        // Теперь это обычные поля класса, а не жесткие константы
+        double pulse_left_;
+        double pulse_right_;
+        double pulse_height_;
+        double v_convection_;
+
     public:
+        // Конструктор с параметрами (значения по умолчанию оставлены для безопасности)
+        SquareWaveProblem(double left = 0.25, double right = 0.35,
+                          double height = 1.0, double v_conv = 1.0);
         double exact_solution(double x, double t) const override;
 
         double source(double x, double t) const override;

@@ -1,0 +1,23 @@
+\xpg@aux {}{russian}
+\contentsline {section}{\numberline {1}Введение}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Акции и опционы: основные понятия}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Выплаты по опционам (Payoff)}{2}{subsection.1.2}%
+\contentsline {section}{\numberline {2}Появление модели Блэка-Шоулза}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Модель цены акции}{3}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Лемма Ито}{3}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Построение безрискового портфеля}{4}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Устранение случайности (хеджирование)}{4}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Принцип отсутствия арбитража}{4}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}Уравнение Блэка-Шоулза}{4}{subsection.2.6}%
+\contentsline {section}{\numberline {3}Связь между СДУ и УЧП}{4}{section.3}%
+\contentsline {section}{\numberline {4}Другие модели ценообразования в форме УЧП}{5}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Модель Хестона (стохастическая волатильность)}{6}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Модель Мертона с прыжками (Jump-Diffusion)}{6}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Модели локальной волатильности (LV)}{6}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Модели процентных ставок (Васичек, CIR)}{6}{subsection.4.4}%
+\contentsline {section}{\numberline {5}Методы решения уравнений}{7}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Аналитические методы}{7}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Численные методы}{8}{subsection.5.2}%
+\contentsline {section}{\numberline {6}Модель Хестона}{10}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Численное решение уравнения ФПК модели Хестона}{10}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Оценка параметров модели Хестона}{11}{subsection.6.2}%

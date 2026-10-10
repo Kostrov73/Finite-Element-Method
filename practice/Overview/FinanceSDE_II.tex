@@ -1,0 +1,276 @@
+\documentclass[a4paper]{article}
+
+% --- Обязательно для XeLaTeX ---
+\usepackage{fontspec}
+\setmainfont{CMU Serif}   % или Times New Roman, Arial
+\setmonofont{Consolas}    % или Consolas, Courier New
+
+% --- Языки ---
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+
+
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{geometry}
+\usepackage{array}
+\usepackage{pdfpages}
+
+\usepackage{amsmath}    % основные математические команды
+\usepackage{amssymb}    % математические символы
+\usepackage{amsfonts}   % математические шрифты
+\usepackage{bm}         % жирные математические символы
+\usepackage{mathtools}  % расширения для amsmath
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.12}            % Совместимость с версией 1.12
+
+% \usepackage{booktabs}
+% \usepackage{floatrow}
+% \usepackage{wrapfig}
+% \usepackage{caption}
+% \usepackage{subcaption}
+% \usepackage{amssymb}
+% \usepackage{cancel}
+% \usepackage{emo} 
+% \usepackage{background}
+% \usetikzlibrary{calc}
+
+\geometry{top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm}
+
+\title{Уравнение Фоккера-Планка-Колмогорова для модели Хестона:\\
+замена переменных и характеристики}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{Исходное уравнение ФПК для модели Хестона}
+
+Рассмотрим модель Хестона в риск-нейтральной мере $\mathbb{Q}$:
+\begin{align}
+dS_t &= r S_t \, dt + \sqrt{v_t} S_t \, dW_t^S, \\
+dv_t &= \kappa(\theta - v_t) \, dt + \sigma \sqrt{v_t} \, dW_t^v,
+\end{align}
+где $\langle dW_t^S, dW_t^v \rangle = \rho \, dt$.
+
+Введем логарифмическую цену $x = \ln S$. По формуле Ито:
+\begin{equation}
+dx_t = \left( r - \frac{v_t}{2} \right) dt + \sqrt{v_t} \, dW_t^S.
+\end{equation}
+
+Система $(x_t, v_t)$ является двумерным диффузионным процессом с вектором дрейфа и матрицей диффузии:
+\begin{equation}
+\boldsymbol{\mu} = \begin{pmatrix} r - \frac{v}{2} \\ \kappa(\theta - v) \end{pmatrix}, \quad
+\boldsymbol{\Sigma} = \begin{pmatrix} v & \rho \sigma v \\ \rho \sigma v & \sigma^2 v \end{pmatrix}.
+\end{equation}
+
+Прямое уравнение Колмогорова (ФПК) для плотности $p(x, v, t)$ имеет вид:
+\begin{equation}
+\frac{\partial p}{\partial t} = -\frac{\partial}{\partial x}[\mu_x \, p] - \frac{\partial}{\partial v}[\mu_v \, p] + \frac{1}{2}\frac{\partial^2}{\partial x^2}[\Sigma_{xx} \, p] + \frac{\partial^2}{\partial x \partial v}[\Sigma_{xv} \, p] + \frac{1}{2}\frac{\partial^2}{\partial v^2}[\Sigma_{vv} \, p].
+\end{equation}
+
+Подставляя коэффициенты, получаем \textbf{исходное уравнение}:
+\begin{equation}
+\boxed{
+\begin{aligned}
+\frac{\partial p}{\partial t} &= -\frac{\partial}{\partial x}\left[\left(r - \frac{v}{2}\right) p\right] - \frac{\partial}{\partial v}\left[\kappa(\theta - v) p\right] \\
+&\quad + \frac{1}{2}\frac{\partial^2}{\partial x^2}[v \, p] + \rho \sigma \frac{\partial^2}{\partial x \partial v}[v \, p] + \frac{1}{2}\sigma^2 \frac{\partial^2}{\partial v^2}[v \, p].
+\end{aligned}
+}
+\end{equation}
+
+\section{Замена переменных}
+
+\subsection{Определение новых переменных}
+
+Введем замену:
+\begin{align}
+u &= x - \frac{\rho}{\sigma} v, \\
+w &= v.
+\end{align}
+
+\textbf{Стохастический смысл:} разложим броуновское движение цены на коррелированную и ортогональную составляющие:
+\begin{equation}
+dW_t^S = \rho \, dW_t^v + \sqrt{1 - \rho^2} \, dW_t^\perp,
+\end{equation}
+где $W_t^\perp$ независим от $W_t^v$. Тогда:
+\begin{align}
+du_t &= dx_t - \frac{\rho}{\sigma} dv_t \\
+&= \left(r - \frac{v}{2}\right) dt + \sqrt{v} \left(\rho \, dW_t^v + \sqrt{1-\rho^2} \, dW_t^\perp\right) - \frac{\rho}{\sigma}\left[\kappa(\theta - v) dt + \sigma \sqrt{v} \, dW_t^v\right] \\
+&= \left[r - \frac{v}{2} - \frac{\rho \kappa}{\sigma}(\theta - v)\right] dt + \sqrt{1-\rho^2}\sqrt{v} \, dW_t^\perp.
+\end{align}
+
+Видно, что $du_t$ зависит только от независимого шума $dW_t^\perp$, что и приводит к исчезновению смешанной производной.
+
+\subsection{Правила дифференцирования}
+
+Из замены $u = x - \frac{\rho}{\sigma}v$, $w = v$ следует обратное преобразование:
+\begin{equation}
+x = u + \frac{\rho}{\sigma}w, \quad v = w.
+\end{equation}
+
+Частные производные операторов дифференцирования:
+\begin{align}
+\frac{\partial}{\partial x} &= \frac{\partial u}{\partial x}\frac{\partial}{\partial u} + \frac{\partial w}{\partial x}\frac{\partial}{\partial w} = \frac{\partial}{\partial u}, \\
+\frac{\partial}{\partial v} &= \frac{\partial u}{\partial v}\frac{\partial}{\partial u} + \frac{\partial w}{\partial v}\frac{\partial}{\partial w} = -\frac{\rho}{\sigma}\frac{\partial}{\partial u} + \frac{\partial}{\partial w}.
+\end{align}
+
+Для вторых производных:
+\begin{align}
+\frac{\partial^2}{\partial x^2} &= \frac{\partial^2}{\partial u^2}, \\
+\frac{\partial^2}{\partial v^2} &= \left(-\frac{\rho}{\sigma}\frac{\partial}{\partial u} + \frac{\partial}{\partial w}\right)^2 = \frac{\rho^2}{\sigma^2}\frac{\partial^2}{\partial u^2} - \frac{2\rho}{\sigma}\frac{\partial^2}{\partial u \partial w} + \frac{\partial^2}{\partial w^2}, \\
+\frac{\partial^2}{\partial x \partial v} &= \frac{\partial}{\partial u}\left(-\frac{\rho}{\sigma}\frac{\partial}{\partial u} + \frac{\partial}{\partial w}\right) = -\frac{\rho}{\sigma}\frac{\partial^2}{\partial u^2} + \frac{\partial^2}{\partial u \partial w}.
+\end{align}
+
+\subsection{Подстановка в уравнение}
+
+Рассмотрим каждый член исходного уравнения отдельно.
+
+\textbf{Дрейф по $x$:}
+\begin{equation}
+-\frac{\partial}{\partial x}\left[\left(r - \frac{v}{2}\right) p\right] = -\frac{\partial}{\partial u}\left[\left(r - \frac{w}{2}\right) p\right].
+\end{equation}
+
+\textbf{Дрейф по $v$:}
+\begin{equation}
+-\frac{\partial}{\partial v}\left[\kappa(\theta - v) p\right] = -\left(-\frac{\rho}{\sigma}\frac{\partial}{\partial u} + \frac{\partial}{\partial w}\right)\left[\kappa(\theta - w) p\right] = \frac{\rho}{\sigma}\frac{\partial}{\partial u}\left[\kappa(\theta - w) p\right] - \frac{\partial}{\partial w}\left[\kappa(\theta - w) p\right].
+\end{equation}
+
+\textbf{Диффузия по $x$:}
+\begin{equation}
+\frac{1}{2}\frac{\partial^2}{\partial x^2}[v \, p] = \frac{1}{2}\frac{\partial^2}{\partial u^2}[w \, p].
+\end{equation}
+
+\textbf{Смешанная производная:}
+\begin{equation}
+\rho\sigma \frac{\partial^2}{\partial x \partial v}[v \, p] = \rho\sigma \left(-\frac{\rho}{\sigma}\frac{\partial^2}{\partial u^2} + \frac{\partial^2}{\partial u \partial w}\right)[w \, p] = -\rho^2 \frac{\partial^2}{\partial u^2}[w \, p] + \rho\sigma \frac{\partial^2}{\partial u \partial w}[w \, p].
+\end{equation}
+
+\textbf{Диффузия по $v$:}
+\begin{equation}
+\frac{1}{2}\sigma^2 \frac{\partial^2}{\partial v^2}[v \, p] = \frac{1}{2}\sigma^2 \left(\frac{\rho^2}{\sigma^2}\frac{\partial^2}{\partial u^2} - \frac{2\rho}{\sigma}\frac{\partial^2}{\partial u \partial w} + \frac{\partial^2}{\partial w^2}\right)[w \, p] = \frac{\rho^2}{2}\frac{\partial^2}{\partial u^2}[w \, p] - \rho\sigma \frac{\partial^2}{\partial u \partial w}[w \, p] + \frac{\sigma^2}{2}\frac{\partial^2}{\partial w^2}[w \, p].
+\end{equation}
+
+\subsection{Сборка всех членов}
+
+Суммируем все диффузионные члены при $\frac{\partial^2}{\partial u^2}[w \, p]$:
+\begin{equation}
+\frac{1}{2} - \rho^2 + \frac{\rho^2}{2} = \frac{1 - \rho^2}{2}.
+\end{equation}
+
+Суммируем все смешанные производные $\frac{\partial^2}{\partial u \partial w}[w \, p]$:
+\begin{equation}
+\rho\sigma - \rho\sigma = 0.
+\end{equation}
+
+Собираем дрейфовые члены при $\frac{\partial}{\partial u}[\cdot]$:
+\begin{equation}
+-\left(r - \frac{w}{2}\right) + \frac{\rho\kappa}{\sigma}(\theta - w) = -\left[\left(r - \frac{\rho\kappa\theta}{\sigma}\right) + w\left(\frac{\rho\kappa}{\sigma} - \frac{1}{2}\right)\right].
+\end{equation}
+
+\section{Итоговое уравнение}
+
+\subsection{Дивергентная форма}
+
+\begin{equation}
+\boxed{
+\begin{aligned}
+\frac{\partial p}{\partial t} &= -\frac{\partial}{\partial u}\left[\mu_u(w) \, p\right] - \frac{\partial}{\partial w}\left[\mu_w(w) \, p\right] \\
+&\quad + \frac{1}{2}\frac{\partial^2}{\partial u^2}\left[D_{uu}(w) \, p\right] + \frac{1}{2}\frac{\partial^2}{\partial w^2}\left[D_{ww}(w) \, p\right],
+\end{aligned}
+}
+\end{equation}
+где:
+\begin{align}
+\mu_u(w) &= \left(r - \frac{\rho\kappa\theta}{\sigma}\right) + w\left(\frac{\rho\kappa}{\sigma} - \frac{1}{2}\right), \\
+\mu_w(w) &= \kappa(\theta - w), \\
+D_{uu}(w) &= (1 - \rho^2)w, \\
+D_{ww}(w) &= \sigma^2 w.
+\end{align}
+
+\subsection{Развернутая форма}
+
+Раскрывая производные по правилу произведения:
+\begin{equation}
+\boxed{
+\begin{aligned}
+\frac{\partial p}{\partial t} &= \frac{1}{2}(1 - \rho^2)w \frac{\partial^2 p}{\partial u^2} + \frac{1}{2}\sigma^2 w \frac{\partial^2 p}{\partial w^2} \\
+&\quad - \mu_u(w) \frac{\partial p}{\partial u} + \left[\sigma^2 - \kappa(\theta - w)\right] \frac{\partial p}{\partial w} + \kappa \, p.
+\end{aligned}
+}
+\end{equation}
+
+\section{Характеристики уравнения}
+
+\subsection{Тип уравнения}
+
+Уравнение является \textbf{параболическим} по переменной $t$ (эволюционное уравнение). По пространственным переменным $(u, w)$ это уравнение второго порядка в частных производных.
+
+Матрица главных символов (коэффициентов при вторых производных):
+\begin{equation}
+A = \begin{pmatrix} D_{uu}(w) & 0 \\ 0 & D_{ww}(w) \end{pmatrix} = \begin{pmatrix} (1-\rho^2)w & 0 \\ 0 & \sigma^2 w \end{pmatrix}.
+\end{equation}
+
+\textbf{Свойства матрицы $A$:}
+\begin{itemize}
+\item \textbf{Диагональность:} отсутствие смешанных производных ($A_{12} = A_{21} = 0$).
+\item \textbf{Неотрицательная определенность:} при $w \geq 0$ и $|\rho| < 1$ оба собственных значения неотрицательны.
+\item \textbf{Вырожденность:} при $w = 0$ матрица $A$ обращается в нулевую. Уравнение \textbf{вырождается} на границе $w = 0$.
+\end{itemize}
+
+\subsection{Линейность}
+
+\textbf{Уравнение линейное} относительно неизвестной функции $p(u, w, t)$. Все коэффициенты $\mu_u, \mu_w, D_{uu}, D_{ww}$ зависят только от $w$ (и параметров модели), но не от $p$.
+
+Это означает:
+\begin{itemize}
+\item Принцип суперпозиции выполняется.
+\item Можно применять спектральные методы, разложение по собственным функциям.
+\item Численные схемы (конечные разности, конечные элементы) приводят к линейным системам алгебраических уравнений.
+\end{itemize}
+
+\subsection{Вырожденность и граничные условия}
+
+При $w = 0$:
+\begin{equation}
+D_{uu}(0) = 0, \quad D_{ww}(0) = 0.
+\end{equation}
+
+Уравнение вырождается в уравнение переноса первого порядка:
+\begin{equation}
+\left.\frac{\partial p}{\partial t}\right|_{w=0} = -\mu_u(0) \frac{\partial p}{\partial u} + [\sigma^2 - \kappa\theta] \frac{\partial p}{\partial w} + \kappa \, p.
+\end{equation}
+
+\textbf{Условие Феллера} $2\kappa\theta > \sigma^2$ гарантирует, что процесс $v_t$ не достигает нуля (граница $w = 0$ недоступна). В этом случае граничное условие при $w = 0$ не требуется.
+
+Если условие Феллера не выполняется, на $w = 0$ ставится условие \textbf{непротекания вероятности} (zero-flux boundary condition):
+\begin{equation}
+\left.\left[\mu_w(w) \, p - \frac{1}{2}\frac{\partial}{\partial w}(D_{ww}(w) \, p)\right]\right|_{w=0} = 0.
+\end{equation}
+
+\subsection{Сохранение вероятности}
+
+Интегрируя уравнение по всей области $u \in (-\infty, \infty)$, $w \in [0, \infty)$ и предполагая, что $p$ и её производные убывают на бесконечности, получаем:
+\begin{equation}
+\frac{d}{dt} \int_0^\infty \int_{-\infty}^\infty p(u, w, t) \, du \, dw = 0.
+\end{equation}
+
+Следовательно, \textbf{полная вероятность сохраняется}:
+\begin{equation}
+\int_0^\infty \int_{-\infty}^\infty p(u, w, t) \, du \, dw = 1 \quad \forall t \geq 0.
+\end{equation}
+
+\section{Заключение}
+
+Замена переменных $u = \ln S - \frac{\rho}{\sigma}v$, $w = v$ полностью устраняет смешанную производную из уравнения ФПК для модели Хестона, переводя его в диагональную форму. Это существенно упрощает численное решение, позволяя применять эффективные схемы расщепления по направлениям (ADI), и делает задачу вычислительно tractable для практических применений в калибровке и риск-менеджменте.
+
+\end{document}

@@ -132,8 +132,9 @@ namespace dG_FEM
             double lambda_val = problem.diffusion(area, coord);
             if (std::abs(lambda_val) > 1e-15)
             {
-                double sigma_penalty = 2.0 * (p + 1) * (p + 1);
-                double penalty_factor = sigma_penalty / h;
+                double sigma_penalty = 2.0 * (p + 1) * (p + 1);    
+
+                double penalty_factor = sigma_penalty * lambda_val / h;
                 LocalMatrix block(p + 1, p + 1);
 
                 for (int i = 0; i <= p; ++i)
@@ -215,7 +216,8 @@ namespace dG_FEM
             {
                 double g_val = problem.g(area, coord, t);
                 double sigma_penalty = 2.0 * (p + 1) * (p + 1);
-                double penalty_factor = sigma_penalty / h;
+
+                double penalty_factor = sigma_penalty * lambda_val / h;
 
                 for (int i = 0; i <= p; ++i)
                 {

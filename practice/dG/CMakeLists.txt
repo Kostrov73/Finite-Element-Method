@@ -29,7 +29,8 @@ file(GLOB SOURCES "src/*.cpp" "src/problems/*.cpp")
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/bin")
 
-add_executable(${PROJECT_NAME} ${SOURCES})
+add_executable(${PROJECT_NAME} ${SOURCES}
+    include/problems/smooth_manufactured_problem.hpp)
 
 add_custom_target(ensure_data ALL
     COMMAND ${CMAKE_COMMAND}

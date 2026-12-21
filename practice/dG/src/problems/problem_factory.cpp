@@ -1,5 +1,7 @@
 #include "problems/problem_factory.hpp"
 #include "problems/square_wave_problem.hpp"
+#include "problems/fokker_planck_problem.hpp"
+#include "problems/smooth_manufactured_problem.hpp"
 
 #include <stdexcept>
 
@@ -9,6 +11,8 @@ namespace dG_FEM
     {
         if (name == "square_wave")
             return std::make_unique<SquareWaveProblem>();
+        if (name == "smooth_manufactured")
+            return std::make_unique<SmoothManufacturedProblem>();
         // Добавьте новые задачи сюда
         throw std::invalid_argument("Unknown problem: " + name);
     }
@@ -25,13 +29,24 @@ namespace dG_FEM
 
             return std::make_unique<SquareWaveProblem>(left, right, height, v_conv);
         }
-        // else
-        // {
-        //     continue;
-        // }
-
-        // Сюда можно будет добавить другие задачи:
-        // if (name == "diffusion_wave") { ... }
+        if (name == "fokker_planck")
+        {
+            double r = config.value("r", 0.05);
+            double sigma = config.value("sigma", 0.2);
+            double S0 = config.value("S0", 950.0);
+            double eps = config.value("eps", 15.0);
+            return std::make_unique<FokkerPlanckProblem>(r, sigma, S0, eps);
+        }
+        if (name == "smooth_manufactured")
+        {
+            const double x_min = config.value("x_min", 0.0);
+            const double x_max = config.value("x_max", 1.0);
+            const double diffusion = config.value("diffusion", 0.1);
+            const double reaction = config.value("reaction", 0.25);
+            const double decay_rate = config.value("decay_rate", 1.0);
+            return std::make_unique<SmoothManufacturedProblem>(
+                x_min, x_max, diffusion, reaction, decay_rate);
+        }
 
         throw std::invalid_argument("Unknown problem: " + name);
     }

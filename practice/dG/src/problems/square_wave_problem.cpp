@@ -34,9 +34,9 @@ namespace dG_FEM
     double SquareWaveProblem::g(int idx, double x, double t) const
     {
         if (idx == 1)
-            return 0.0; // Левая граница (входящий поток, но импульс стартует от 0.25, поэтому там 0)
-        if (idx == 2)
-            return 0.0; // Правая граница (исходящий поток, в DG формально не требуется, но ставим 0)
+            return exact_solution(x, t); // Левая граница (входящий поток, но импульс стартует от 0.25, поэтому там 0)
+            if (idx == 2)
+            return exact_solution(x, t); // Правая граница (исходящий поток, в DG формально не требуется, но ставим 0)
         return 0.0;
     }
 

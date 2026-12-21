@@ -13,7 +13,7 @@ int main(int argc, char *argv[])
     dG_FEM::Logger::init();
 
     // 2. Определяем путь к конфигу (из аргумента командной строки или по умолчанию)
-    std::string config_path = "../config/test_square_wave.json";
+    std::string config_path = "../config/test_smooth_manufactured.json";
     bool quiet_mode = false;
 
     for (int i = 1; i < argc; ++i)
@@ -65,7 +65,7 @@ int main(int argc, char *argv[])
 
     double t_start = j["time"].value("start", 0.0);
     double t_end = j["time"].value("end", 1.0);
-    int num_steps = j["time"].value("num_steps", 11);
+    int num_time_points = j["time"].value("num_time_points", 11);
 
     std::string sol_file = j["output"].value("solution_file", "../output/solution.txt");
     std::string vtk_base = j["output"].value("vtk_base", "../output/solution");
@@ -73,19 +73,19 @@ int main(int argc, char *argv[])
     double tolerance = j["solver"].value("tolerance", 1e-14);
     int max_iterations = j["solver"].value("max_iterations", 100);
 
-    std::string problem_name = j["problem"].value("name", "square_wave");
+    std::string problem_name = j["problem"].value("name", "smooth_manufactured");
 
     auto problem = dG_FEM::create_problem(problem_name, j["problem"]);
 
     // Логируем стартовые параметры
     dG_FEM::Logger::logMesh(num_nodes - 1, poly_order); // num_nodes - 1 = количество элементов
-    spdlog::info("Time: {} -> {}, Steps: {}", t_start, t_end, num_steps);
+    spdlog::info("Time: {} -> {}, Steps: {}", t_start, t_end, num_time_points);
 
     // Создаем сетку и временной ряд из извлеченных параметров
     dG_FEM::Grid gr;
     gr.refill(x_start, x_end, num_nodes, poly_order);
 
-    dG_FEM::TimeSeries ts(t_start, t_end, num_steps);
+    dG_FEM::TimeSeries ts(t_start, t_end, num_time_points);
 
     // Запускаем расчет
     ts.solve(gr, *problem, tolerance, max_iterations);

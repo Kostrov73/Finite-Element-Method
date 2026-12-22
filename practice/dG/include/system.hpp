@@ -60,6 +60,10 @@ namespace dG_FEM
 
         double computeL2Error(const dG_FEM::Grid &grid, double t, const Problem &problem) const;
 
+        double computeTotalMass(const Grid &grid, const std::vector<double> &solution);
+
+        double computeL1Error(const dG_FEM::Grid &grid, double t, const Problem &problem) const;
+
         std::vector<double> fillRightPart(const dG_FEM::Grid &grid, int index, double t, const Problem &problem);
 
         std::vector<double> assembleGlobalForce(const dG_FEM::Grid &grid, double t, const Problem &problem);

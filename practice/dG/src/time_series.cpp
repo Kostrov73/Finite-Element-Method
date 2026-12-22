@@ -72,9 +72,20 @@ namespace dG_FEM
         {
             std::vector<double> u = system.solveCNStep(gr, times[i - 1], times[i],
                                                        solutions.back(), problem, tol, max_iter);
+            // std::vector<double> u = system.solveGStep(gr, times[i - 1], times[i],
+            //                                            solutions.back(), problem, tol, max_iter);
 
             // system.printSolutionWithError(gr, times[i]);
-            Logger::logStep(i, times[i], system.computeL2Error(gr, times[i], problem));
+            Logger::logStep(i, times[i], system.computeL1Error(gr, times[i], problem));
+            double mass = system.computeTotalMass(gr, u);
+            double initial_mass = system.computeTotalMass(gr, u0);
+
+            spdlog::info(
+                "Step {:3d} | t = {:.4f} | L1 = {:.4e}",
+                i, times[i], system.computeL2Error(gr, times[i], problem));
+            spdlog::info(
+                "Step {:3d} | t = {:.4f} | Mass = {:.10f} | Delta M = {:.3e}",
+                i, times[i], mass, mass - initial_mass);
             solutions.push_back(u);
         }
     }

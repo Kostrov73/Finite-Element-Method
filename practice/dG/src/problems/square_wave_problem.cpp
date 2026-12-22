@@ -35,7 +35,7 @@ namespace dG_FEM
     {
         if (idx == 1)
             return exact_solution(x, t); // Левая граница (входящий поток, но импульс стартует от 0.25, поэтому там 0)
-            if (idx == 2)
+        if (idx == 2)
             return exact_solution(x, t); // Правая граница (исходящий поток, в DG формально не требуется, но ставим 0)
         return 0.0;
     }
@@ -55,24 +55,25 @@ namespace dG_FEM
         {
             int p = elem.get_order();
             auto node_indices = elem.get_node_indices();
-            double x_left = grid.nodes[node_indices.front()].get_coordinate();
-            double x_right = grid.nodes[node_indices.back()].get_coordinate();
-            double h = x_right - x_left;
+
+            double x_left =
+                grid.nodes[node_indices.front()].get_coordinate();
+
+            double x_right =
+                grid.nodes[node_indices.back()].get_coordinate();
+
+            double x_center = 0.5 * (x_left + x_right);
+
+            double left = pulse_left_ + v_convection_ * t0;
+            double right = pulse_right_ + v_convection_ * t0;
+
+            double value = 0.0;
+
+            if (x_center >= left && x_center <= right)
+                value = pulse_height_;
 
             for (int i = 0; i <= p; ++i)
-            {
-                double xi = static_cast<double>(i) / p;
-                double x_phys = x_left + xi * h;
-
-                // Задаем значения в узлах.
-                // DG метод позволяет DOF на границе элемента иметь разные значения слева и справа.
-                if (x_phys >= pulse_left_ - 1e-12 && x_phys <= pulse_right_ + 1e-12)
-                    u0[current_dof] = pulse_height_;
-                else
-                    u0[current_dof] = 0.0;
-
-                current_dof++;
-            }
+                u0[current_dof++] = value;
         }
         return u0;
     }

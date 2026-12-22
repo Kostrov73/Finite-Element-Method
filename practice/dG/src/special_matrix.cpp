@@ -481,13 +481,13 @@ namespace dG_FEM
                 continue;
 
             int p_max = std::max(pL, pR);
-            
+
             // Коэффициент диффузии на грани.
             // Для положительного коэффициента берём максимум
             // с обеих сторон грани.
             double lambda_face = std::max(lambda_L, lambda_R);
 
-            if (lambda_face < 0.0)
+            if (lambda_L < 0.0 || lambda_R < 0.0)
                 throw std::runtime_error(
                     "Negative diffusion coefficient at interface");
 
@@ -525,11 +525,13 @@ namespace dG_FEM
 
             for (int r = 0; r <= pR; ++r)
                 for (int c = 0; c <= pL; ++c)
-                    block_RL[r][c] += 0.5 * lambda_L * dphi_L_right[c] * phi_R_left[r] - 0.5 * lambda_L * dphi_R_left[r] * phi_L_right[c] - penalty_factor * phi_L_right[c] * phi_R_left[r];
+                    block_RL[r][c] +=
+                        0.5 * lambda_L * dphi_L_right[c] * phi_R_left[r] - 0.5 * lambda_R * dphi_R_left[r] * phi_L_right[c] - penalty_factor * phi_L_right[c] * phi_R_left[r];
 
             for (int r = 0; r <= pL; ++r)
                 for (int c = 0; c <= pR; ++c)
-                    block_LR[r][c] += -0.5 * lambda_R * dphi_R_left[c] * phi_L_right[r] + 0.5 * lambda_R * dphi_L_right[r] * phi_R_left[c] - penalty_factor * phi_R_left[c] * phi_L_right[r];
+                    block_LR[r][c] +=
+                        -0.5 * lambda_R * dphi_R_left[c] * phi_L_right[r] + 0.5 * lambda_L * dphi_L_right[r] * phi_R_left[c] - penalty_factor * phi_R_left[c] * phi_L_right[r];
 
             add_block(block_LL, L.get_global_dof(), L.get_global_dof(), scalar);
             add_block(block_RR, R.get_global_dof(), R.get_global_dof(), scalar);

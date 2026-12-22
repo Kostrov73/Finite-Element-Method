@@ -132,7 +132,7 @@ namespace dG_FEM
             double lambda_val = problem.diffusion(area, coord);
             if (std::abs(lambda_val) > 1e-15)
             {
-                double sigma_penalty = 2.0 * (p + 1) * (p + 1);    
+                double sigma_penalty = 2.0 * (p + 1) * (p + 1);
 
                 double penalty_factor = sigma_penalty * lambda_val / h;
                 LocalMatrix block(p + 1, p + 1);
@@ -398,6 +398,89 @@ namespace dG_FEM
             }
         }
         return sqrt(error_sq / volume);
+    }
+
+    double System::computeTotalMass(
+        const Grid &grid,
+        const std::vector<double> &solution)
+    {
+        double mass = 0.0;
+
+        for (const auto &elem : grid.elements)
+        {
+            int p = elem.get_order();
+            auto dof = elem.get_global_dof();
+            auto idx = elem.get_node_indices();
+
+            double h = elem.computeJacobi(grid.nodes);
+
+            auto [pts, wts] = getGaussLegendrePoints(p + 2);
+
+            for (size_t q = 0; q < pts.size(); ++q)
+            {
+                double val = 0.0;
+
+                for (int i = 0; i <= p; ++i)
+                    val += solution[dof[i]] * elem.value_of_i_func(i, pts[q]);
+
+                mass += val * wts[q] * h;
+            }
+        }
+
+        return mass;
+    }
+
+    double System::computeL1Error(
+        const Grid &grid,
+        double t,
+        const Problem &problem) const
+    {
+        double error = 0.0;
+
+        for (const auto &element : grid.elements)
+        {
+            int p = element.get_order();
+
+            // Квадратура Гаусса
+            // Увеличенное число точек полезно для разрывных решений
+            auto [gauss_points, weights] =
+                getGaussLegendrePoints(p + 3);
+
+            double x_left =
+                grid.nodes[element.get_node_indices()[0]].get_coordinate();
+
+            double detJ = element.computeJacobi(grid.nodes);
+
+            for (size_t q = 0; q < gauss_points.size(); ++q)
+            {
+                double xi = gauss_points[q];
+                double weight = weights[q];
+
+                // Физическая координата
+                double x = x_left + xi * detJ;
+
+                // Точное решение
+                double u_exact = problem.exact_solution(x, t);
+
+                // Численное DG-решение
+                double u_num = 0.0;
+
+                for (int i = 0; i <= p; ++i)
+                {
+                    double psi =
+                        element.value_of_i_func(i, xi);
+
+                    int dof = element.get_global_dof()[i];
+
+                    u_num += solution[dof] * psi;
+                }
+
+                // Абсолютная ошибка
+                error += std::abs(u_exact - u_num) * weight * detJ;
+            }
+        }
+
+        return error;
     }
 
     std::vector<double> System::fillRightPart(const Grid &grid, int index, double t, const Problem &problem)

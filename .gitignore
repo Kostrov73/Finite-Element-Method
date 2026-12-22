@@ -79,3 +79,5 @@ dist/
 SDEs_test/
 
 2013*/
+
+*.vtk

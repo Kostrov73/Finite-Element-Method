@@ -1,0 +1,781 @@
+\documentclass[a4paper,14pt]{article}
+
+% --- Обязательно для XeLaTeX ---
+\usepackage{fontspec}
+\setmainfont{CMU Serif}   % или Times New Roman, Arial
+\setmonofont{Consolas}    % или Consolas, Courier New
+
+% --- Языки ---
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=1.5cm,top=2cm,bottom=2cm}
+\usepackage{enumitem}
+
+\theoremstyle{definition}
+\newtheorem{remark}{Замечание}
+\newtheorem{definition}{Определение}
+
+% ===== Пользовательские команды =====
+\newcommand{\jump}[1]{[\![ #1 ]\!]}
+\newcommand{\avg}[1]{\{ #1 \}}
+\newcommand{\dd}{\,\mathrm{d}}
+
+\newcommand{\GammaD}{\Gamma_D}
+\newcommand{\GammaZ}{\Gamma_0}
+
+% Численные потоки
+\newcommand{\uhat}{\hat{u}}
+\newcommand{\shat}{\hat{\sigma}}
+\newcommand{\chat}{\hat{u}^{\mathrm{up}}}
+
+\begin{document}
+
+\begin{center}
+    {\LARGE\bfseries Вариационная постановка разрывного метода Галёркина (SIPG)}\\[0.5em]
+    {\large для одномерного уравнения конвекции--диффузии--реакции}
+\end{center}
+
+\bigskip
+
+% ============================================================
+\section{Модельная задача конвекции--диффузии--реакции (одномерный случай)}
+% ============================================================
+
+\subsection{Нестационарная задача}
+
+Рассмотрим непустой промежуток времени $[0,T]$ и открытый интервал
+$\Omega = (a,b) \subset \mathbb{R}$. На границе заданы условия первого рода
+(Дирихле).
+
+Нестационарная задача конвекции--диффузии--реакции: найти функцию
+$u(x,t)$ такую, что
+\begin{align}
+    \sigma \frac{\partial u}{\partial t}
+    - \frac{\partial}{\partial x}\Bigl(\lambda \frac{\partial u}{\partial x}\Bigr)
+    + \beta\,\frac{\partial u}{\partial x}
+    + \gamma \, u
+    &= f
+    && \text{в } (a,b) \times (0,T),
+    \label{eq:nonstat}
+    \\
+    u\big|_{t=0} &= u_0
+    && \text{в } (a,b),
+    \label{eq:ic}
+    \\
+    u\big|_{\GammaD} &= g_D
+    && \text{на } \GammaD \times (0,T),
+    \label{eq:bc_dir}
+\end{align}
+где $f$, $\lambda$, $\gamma $, $\sigma$, $\beta$, $g_D$~---
+заданные функции, $u_0 \in L^2(\Omega)$, $\beta \in L^2(\Omega)$,
+штрих обозначает производную по $x$. 
+
+
+\subsection{Дискретизация по времени и стационарное уравнение}
+
+Введем пространственный оператор:
+\begin{equation}
+    \mathcal{L}u:=-\bigl(\lambda u'\bigr)' + \beta u' + \gamma u.
+    \label{eq:space_oper}
+\end{equation}
+
+Для аппроксимации производной по времени на интервале \([t_{j-1},t_j]\) используем конечную разность. Пространственный оператор в схеме Кранка–Николсон аппроксимируется средним его значений на двух временных слоях.
+
+\begin{equation}
+\frac{\partial u}{\partial t}
+\approx \frac{u^j-u^{j-1}}{\Delta t},
+\qquad
+\mathcal L u
+\approx \frac12\left(\mathcal L u^j+\mathcal L u^{j-1}\right).
+    \label{eq:time_disc}
+\end{equation}
+
+После пространственной дискретизации она записывается в матричном виде:
+\begin{equation}
+    \left(M+\frac{\Delta t}{2}K+\frac{\Delta t}{2}R\right)u^j
+    =
+    \left(M-\frac{\Delta t}{2}K-\frac{\Delta t}{2}R\right)u^{j-1}
+    +\frac{\Delta t}{2}
+    \left(F^j+F^{j-1}+f_{\mathrm{bc}}^j+f_{\mathrm{bc}}^{j-1}\right),
+    \label{eq:stat}
+\end{equation}
+где $M$~--- матрица массы, $K$~--- матрица диффузионного и конвективного
+операторов, $R$~--- матрица реакционного члена, $F^j$~--- вектор
+объёмного источника на слое $j$, а $f_{\mathrm{bc}}^j$~--- векторный
+вклад граничных условий Дирихле. Индексы $j$ и $j-1$ соответствуют
+моментам $t_j$ и $t_{j-1}$.
+
+\subsection{Система первого порядка}
+
+Введём вспомогательную переменную $\zeta = u'$.
+Тогда пространственная часть уравнения~\eqref{eq:nonstat} эквивалентна системе:
+\begin{equation}
+    \boxed{
+    \begin{cases}
+        \zeta = u' & \text{в } (a,b), \\[4pt]
+        -(\lambda\, \zeta)'
+        + \beta\, \zeta
+        + \gamma \, u = f & \text{в } (a,b),
+    \end{cases}
+    }
+    \label{eq:system1st}
+\end{equation}
+с краевыми условиями
+\begin{equation}
+    u(a) = g_D(a), \qquad u(b) = g_D(b).
+    \label{eq:bc1_dir}
+\end{equation}
+
+
+% ============================================================
+\section{Функциональные пространства}
+% ============================================================
+
+\subsection{Разрывные конечноэлементные пространства}
+
+Пусть $\tau_h = \{\mathcal{K}_i\}_{i=1}^{N}$~--- разбиение интервала
+$(a,b)$ на ячейки $\mathcal{K}_i = (x_{i-1}, x_i)$, где
+$a = x_0 < x_1 < \dots < x_N = b$, $h_i = x_i - x_{i-1}$.
+Определим разрывные пространства:
+\begin{equation}
+    V_h = \bigl\{ v \in L^2(a,b) :\;
+        v\big|_{\mathcal{K}} \in P^p(\mathcal{K}),\;
+        \forall\, \mathcal{K} \in \tau_h \bigr\},
+    \label{eq:broken_spaces}
+\end{equation}
+где $P^p(\mathcal{K})$~--- пространство полиномов степени не выше
+$p \geqslant 1$ на ячейке $\mathcal{K}$. На каждой ячейке
+$N_{\mathrm{dof}}^{\mathcal{K}} = p+1$ степеней свободы.
+
+\subsection{Грани в одномерном случае}
+
+В одномерном случае грани элементов~--- это точки (узлы сетки):
+\begin{itemize}[leftmargin=2em]
+    \item $\Gamma_h = \{x_i\}_{i=0}^{N}$~--- множество всех узлов;
+    \item $\GammaZ = \{x_1, \dots, x_{N-1}\}$~--- множество
+          \emph{внутренних} (межэлементных) граней;
+    \item $\GammaD = \{a,\,b\}$~--- граничные узлы с условиями Дирихле.
+\end{itemize}
+
+\begin{remark}
+    Ключевое упрощение одномерного случая: интеграл по грани вырождается
+    в значение подынтегрального выражения в точке-узле:
+    \[
+        \int_f (\cdot)\,\dd S \;\longrightarrow\; (\cdot)(x_f),
+        \qquad f = \{x_f\}.
+    \]
+    Поэтому все слагаемые от граней DG-формулировки в 1D~--- это
+    алгебраические выражения от значений и производных функций в узлах,
+    и никаких квадратур на гранях не требуется.
+\end{remark}
+
+\subsection{Операторы среднего и скачка}
+
+Для каждой внутренней грани $f = \{x_f\} = \partial\mathcal{K}_1 \cap \partial\mathcal{K}_2$,
+где $\mathcal{K}_1 = (x_{f-1}, x_f)$~--- левая, а
+$\mathcal{K}_2 = (x_f, x_{f+1})$~--- правая ячейка, внешние нормали равны
+$n_1 = +1$ (к $\mathcal{K}_1$) и $n_2 = -1 = -n_1$ (к $\mathcal{K}_2$).
+Для граничной точки $f = \{x_f\} \in \partial\Omega$ внешняя нормаль
+$n \in \{-1, +1\}$.
+
+\paragraph{Скалярная функция $q$:}
+\begin{equation}
+    \avg{q} =
+    \begin{cases}
+        \dfrac{1}{2}(q_1 + q_2), & f \in \GammaZ, \\[6pt]
+        q, & f \in \partial\Omega,
+    \end{cases}
+    \qquad
+    \jump{q} =
+    \begin{cases}
+        q_1 n_1 + q_2 n_2 = q_1 - q_2, & f \in \GammaZ, \\[6pt]
+        q\,n, & f \in \partial\Omega,
+    \end{cases}
+    \label{eq:jump_avg_scalar}
+\end{equation}
+где $q_1 = q(x_f - 0)$, $q_2 = q(x_f + 0)$~--- односторонние пределы
+в узле $x_f$. Заметим, что $\jump{q}$~--- скаляр: на внутренней грани
+$\jump{q} = q(x_f-0) - q(x_f+0)$.
+
+\paragraph{Поток $\varphi$ (производная решения):}
+\begin{equation}
+    \avg{\varphi} =
+    \begin{cases}
+        \dfrac{1}{2}(\varphi_1 + \varphi_2), & f \in \GammaZ, \\[6pt]
+        \varphi, & f \in \partial\Omega,
+    \end{cases}
+    \qquad
+    \jump{\varphi} =
+    \begin{cases}
+        \varphi_1 n_1 + \varphi_2 n_2 = \varphi_1 - \varphi_2, & f \in \GammaZ, \\[6pt]
+        \varphi\,n, & f \in \partial\Omega.
+    \end{cases}
+    \label{eq:jump_avg_vector}
+\end{equation}
+
+\paragraph{Положительная и отрицательная части.}
+Для записи встречного (upwind) конвективного потока используем обозначение
+\begin{equation}
+    t^{\pm} := \frac{t \pm |t|}{2},
+    \qquad\text{т.е.}\quad
+    t^{+} = \max(t,0), \quad t^{-} = \min(t,0), \quad t = t^{+} + t^{-}.
+    \label{eq:pm_parts}
+\end{equation}
+
+
+% ============================================================
+\section{Вариационная формулировка DG}
+% ============================================================
+
+\subsection{Формула Грина}
+
+Для гладких функций $\varphi$ и $\psi$ на ячейке $\mathcal{K} = (x_{i-1}, x_i)$:
+\begin{equation}
+    \int_{\mathcal{K}} \varphi\, \psi' \dd x
+    = \varphi\,\psi\,\big|_{x_{i-1}}^{x_i}
+    -\int_{\mathcal{K}} \varphi'\, \psi \dd x
+    = \int_{\partial\mathcal{K}} \varphi\, n_{\mathcal{K}}\, \psi \dd S,
+    -\int_{\mathcal{K}} \varphi'\, \psi \dd x
+    \label{eq:green}
+\end{equation}
+где $n_{\mathcal{K}}$~--- внешняя нормаль к $\partial\mathcal{K}$
+($n_{\mathcal{K}}(x_i) = +1$, $n_{\mathcal{K}}(x_{i-1}) = -1$).
+
+\subsection{Получение вариационной формулировки}
+
+Рассмотрим пространственную часть уравнения~\eqref{eq:nonstat}
+при фиксированном времени $t$:
+\[
+    -(\lambda u')' + \beta u' + \gamma u = f.
+\]
+Умножим уравнение на тестовую функцию $v_h \in V_h$ и
+проинтегрируем по каждой ячейке $\mathcal{K} \in \tau_h$:
+\[
+    \int_{\mathcal{K}}
+    \left(
+        -(\lambda u_h')'
+        + \beta u_h'
+        + \gamma u_h
+    \right)v_h\,\dd x
+    =
+    \int_{\mathcal{K}} f v_h\,\dd x.
+\]
+
+Применяя формулу Грина к диффузионному слагаемому, получаем
+\[
+    \int_{\mathcal{K}} \lambda u_h'v_h'\,\dd x
+    -\int_{\partial\mathcal{K}}
+        \lambda u_h'n_{\mathcal{K}}v_h\,\dd S
+    +\int_{\mathcal{K}}\beta u_h'v_h\,\dd x
+    +\int_{\mathcal{K}}\gamma u_hv_h\,\dd x
+    =
+    \int_{\mathcal{K}}fv_h\,\dd x.
+\]
+
+Суммируя по всем ячейкам сетки, получаем объёмные слагаемые
+\[
+    \sum_{\mathcal{K}\in\tau_h}
+    \int_{\mathcal{K}}
+    \left(
+        \lambda u_h'v_h'
+        +\beta u_h'v_h
+        +\gamma u_hv_h
+    \right)\dd x.
+\]
+
+Поскольку пространство $V_h$ является разрывным, на внутренних
+гранях необходимо дополнительно учесть численные потоки. Для
+диффузионной части используем симметричный метод внутреннего штрафа
+(SIPG). На каждой внутренней грани $f\in\GammaZ$ диффузионный вклад
+принимает вид
+\[
+\begin{aligned}
+D_f(u_h,v_h)
+={}&
+-\avg{\lambda u_h'}\,\jump{v_h}
+-\avg{\lambda v_h'}\,\jump{u_h}
+\\
+&+\frac{\mu_f\lambda_f}{h_f}\,
+  \jump{u_h}\,\jump{v_h},
+\end{aligned}
+\]
+где средние слагаемые определяются следующим образом:
+\[
+    \avg{\lambda u_h'}
+    =
+    \frac{1}{2}
+    \left(
+        \lambda_L u_{h,L}'
+        +\lambda_R u_{h,R}'
+    \right),
+\]
+\[
+    \avg{\lambda v_h'}
+    =
+    \frac{1}{2}
+    \left(
+        \lambda_L v_{h,L}'
+        +\lambda_R v_{h,R}'
+    \right).
+\]
+Здесь индексы $L$ и $R$ обозначают значения на левой и правой
+ячейках соответственно, а $\lambda_L$ и $\lambda_R$~---
+значения коэффициента диффузии на соответствующих сторонах грани.
+
+Параметр штрафа задаётся формулой
+\[
+    \frac{\mu_f}{h_f}=\frac{2(p_{\max}+1)^2 \lambda_f}{h_f},
+    \qquad
+    p_{\max}=\max(p_L,p_R),
+\]
+где
+\[
+    h_f=\frac{h_L+h_R}{2},
+    \qquad
+    \lambda_f=\max(\lambda_L,\lambda_R).
+\]
+
+Для конвективной части используется сильная форма
+оператора $\beta u_h'$. Поэтому объёмный интеграл
+\[
+    \sum_{\mathcal{K}\in\tau_h}
+    \int_{\mathcal{K}}\beta u_h'v_h\,\dd x
+\]
+сохраняется без интегрирования по частям. Устойчивость
+аппроксимации обеспечивается добавлением upwind-коррекции
+на внутренних гранях. Для грани $f\in\GammaZ$ она имеет вид
+\[
+    C_f(u_h,v_h)=
+    \begin{cases}
+        \beta(x_f)(u_{h,R}-u_{h,L})v_{h,R},
+            & \beta(x_f)>0,\\[4pt]
+        \beta(x_f)(u_{h,R}-u_{h,L})v_{h,L},
+            & \beta(x_f)<0,\\[4pt]
+        0, & \beta(x_f)=0.
+    \end{cases}
+\]
+Таким образом, при положительной скорости коррекция вносится
+в уравнение для правой ячейки, а при отрицательной скорости~---
+для левой. Это соответствует выбору встречного (upwind) значения
+решения на внутренней грани.
+
+На граничных узлах с условиями Дирихле диффузионные слагаемые
+SIPG имеют вид
+\[
+    D_f^{\GammaD}(u_h,v_h)
+    =
+    -\lambda u_h'nv_h
+    -\lambda v_h'n u_h
+    +\frac{\mu\lambda}{h_{\mathcal K}}u_hv_h,
+    \qquad f\in\GammaD,
+\]
+где $n$~--- внешняя нормаль к области. Соответствующая часть
+линейного функционала равна
+\[
+    L_f^{\GammaD}(v_h)
+    =
+    -\lambda g_D v_h'n
+    +\frac{\mu\lambda}{h_{\mathcal K}}g_Dv_h.
+\]
+На границе области штрафной коэффициент определяется формулой
+\[
+    \frac{\mu}{h_\mathcal K}=\frac{2(p+1)^2 \lambda}{h_\mathcal K},
+\]
+где $p$ и $h_{\mathcal{K}}$~--- степень полинома и размер
+примыкающей к границе ячейки.
+
+Для конвективной части на границе учитывается только входящий
+поток. Обозначая $\beta_n=\beta n$, получаем дополнительное слагаемое
+в билинейной форме и линейном функционале:
+\[
+    C_f^{\GammaD}(u_h,v_h)
+    =
+    -(\beta_n)^-u_hv_h,
+\]
+\[
+    L_{f,\mathrm{conv}}^{\GammaD}(v_h)
+    =
+    -(\beta_n)^-g_Dv_h,
+\]
+где $(\beta_n)^-=\min(\beta_n,0)$. При выходящем потоке, когда $\beta_n\geqslant0$,
+эти слагаемые равны нулю.
+
+\subsection{Глобальная вариационная формулировка}
+
+Объединяя объёмные и гранные слагаемые, получаем
+следующую вариационную задачу:
+
+\textbf{Найти $u_h\in V_h$ такое, что}
+\begin{equation}
+    \boxed{
+        B_h(u_h,v_h)=L_h(v_h)
+        \qquad \forall\,v_h\in V_h,
+    }
+    \label{eq:primal_dg}
+\end{equation}
+где билинейная форма имеет вид
+\begin{equation}
+\begin{aligned}
+    B_h(u_h,v_h)
+    ={}&
+    \sum_{\mathcal{K}\in\tau_h}
+    \int_{\mathcal{K}}
+    \left(
+        \lambda u_h'v_h'
+        +\beta u_h'v_h
+        +\gamma u_hv_h
+    \right)\dd x
+    \\
+    &+
+    \sum_{f\in\GammaZ}
+    \left(
+        -\avg{\lambda u_h'}\jump{v_h}
+        -\avg{\lambda v_h'}\jump{u_h}
+        +\frac{\mu_f\lambda_f}{h_f}
+         \jump{u_h}\jump{v_h}
+    \right)
+    \\
+    &+
+    \sum_{f\in\GammaZ}C_f(u_h,v_h)
+    \\
+    &+
+    \sum_{f\in\GammaD}
+    \left(
+        -\lambda u_h'nv_h
+        -\lambda v_h'nu_h
+        +\frac{\mu\lambda}{h_{\mathcal K}}u_hv_h
+        -(\beta n)^-u_hv_h
+    \right).
+\end{aligned}
+\label{eq:dg_bilinear}
+\end{equation}
+
+Линейный функционал определяется выражением
+\begin{equation}
+\begin{aligned}
+    L_h(v_h)
+    ={}&
+    \sum_{\mathcal{K}\in\tau_h}
+    \int_{\mathcal{K}}fv_h\,\dd x
+    \\
+    &+
+    \sum_{f\in\GammaD}
+    \left(
+        -\lambda g_Dv_h'n
+        +\frac{\mu\lambda}{h_{\mathcal K}}g_Dv_h
+        -(\beta n)^-g_Dv_h
+    \right).
+\end{aligned}
+\label{eq:dg_linear}
+\end{equation}
+
+Таким образом, полученная вариационная формулировка содержит
+объёмные интегралы диффузии, конвекции и реакции, симметричные
+диффузионные слагаемые SIPG на внутренних гранях и гранях
+Дирихле, а также upwind-коррекцию конвективного оператора.
+
+
+\begin{remark}
+    SIPG отличается от других вариантов метода внутреннего штрафа
+    знаком слагаемого согласованности:
+    в \emph{NIPG} оно берётся с противоположным знаком, что приводит
+    к несимметричности билинейной формы; в \emph{IIPG} слагаемое
+    согласованности отсутствует вовсе. В SIPG при $\beta \equiv 0$
+    билинейная форма симметрична и при достаточно большом штрафном
+    параметре коэрцитивна (порог зависит от степени $p$ полиномов).
+\end{remark}
+
+\begin{remark}
+    Встречное (upwind) аппроксимирование конвективного потока
+    реализуется посредством upwind-коррекции сильной формы на
+    внутренних гранях и учёта входящего потока на границе.
+    Эти слагаемые обеспечивают направленную аппроксимацию конвекции;
+    в реализации они добавляются к объёмному конвективному члену
+    без интегрирования по частям.
+\end{remark}
+
+\section{Дискретизация глобальной DG-формулировки}
+\subsection{Разбиение билинейной формы}
+
+\begin{equation}
+    B_h(u_h,v_h)
+    = B^{\mathrm{vol}}(u_h,v)
+    + B^{\mathrm{if}}(u_h,v)
+    + B^{\GammaD}(u_h,v),
+    \label{eq:B_decomp}
+\end{equation}
+где
+
+\paragraph{Объёмные интегралы:}
+\begin{equation}
+    B^{\mathrm{vol}}(u_h,v_h)
+    = \sum_{\mathcal{K}\in\tau_h}\int_{\mathcal{K}} \Bigl(
+        \lambda\,u_h'\,v_h'
+        + \beta\,u_h'\,v_h
+        + \gamma\,u_h\,v_h
+      \Bigr) \dd x.
+    \label{eq:B_vol}
+\end{equation}
+
+\paragraph{Внутренние грани (узлы $x_f$; $\mathcal{K}_1$~--- левая ячейка,
+$\mathcal{K}_2$~--- правая):}
+\begin{equation}
+\begin{aligned}
+B^{\mathrm{if}}(u_h,v_h)
+=\sum_{f\in\GammaZ}\Biggl[
+&-\frac{1}{2}
+\bigl(\lambda_Lu_h'(x_f^-)+\lambda_Ru_h'(x_f^+)\bigr)
+\bigl(v_h(x_f^-)-v_h(x_f^+)\bigr)
+\\
+&-\frac{1}{2}
+\bigl(\lambda_Lv_h'(x_f^-)+\lambda_Rv_h'(x_f^+)\bigr)
+\bigl(u_h(x_f^-)-u_h(x_f^+)\bigr)
+\\
+&+\frac{\mu_f\lambda_f}{h_f}
+\bigl(u_h(x_f^-)-u_h(x_f^+)\bigr)
+\bigl(v_h(x_f^-)-v_h(x_f^+)\bigr)
+\\
+&+\beta^+(x_f)
+\bigl(u_h(x_f^+)-u_h(x_f^-)\bigr)v_h(x_f^+)
+\\
+&+\beta^-(x_f)
+\bigl(u_h(x_f^+)-u_h(x_f^-)\bigr)v_h(x_f^-)
+\Biggr],
+\end{aligned}
+\label{eq:B_if}
+\end{equation}
+где
+\[ 
+x_f^- = x_f-0, \; x_f^+ = x_f+0, \; \\[1em]
+\]
+\[
+\beta^+(x)=\max\{\beta(x),0\}, \; \beta^-(x)=\min\{\beta(x),0\}.
+\]
+\paragraph{Грани Дирихле:}
+\begin{equation}
+    B^{\GammaD}(u_h,v_h)
+    = \sum_{f\in\GammaD} \lambda\Bigl(
+        -u_h'\, n\, v_h
+        - v_h'\, n\, u_h
+        + \frac{\mu}{h_\mathcal K}\, u_h\, v_h
+      \Bigr)(x_f)
+    - \sum_{f\in\GammaD} (\beta\,n)^{-}\, u_h\, v_h\,(x_f).
+    \label{eq:B_D}
+\end{equation}
+
+\subsection{Разбиение линейного функционала}
+
+\begin{equation}
+    L_h(v_h)
+    = L^{\mathrm{vol}}(v_h)
+    + L^{\GammaD}(v_h),
+    \label{eq:l_decomp}
+\end{equation}
+где
+\begin{align}
+    L^{\mathrm{vol}}(v)
+    &= \sum_{\mathcal{K}\in\tau_h} \int_{\mathcal{K}} f\,v \dd x,
+    \label{eq:l_vol}
+    \\[2pt]
+    L^{\GammaD}(v)
+    &= \sum_{f\in\GammaD} \lambda\Bigl(
+        -g_D\,v'\, n
+        + \frac{\mu}{h_\mathcal K}\, g_D\, v
+       \Bigr)(x_f)
+    - \sum_{f\in\GammaD} (\beta\,n)^{-}\, g_D(x_f)\, v(x_f).
+    \label{eq:l_D}
+\end{align}
+
+\subsection{Локальные матрицы (объёмные слагаемые)}
+
+Пусть на ячейке $\mathcal{K}$
+$u_h\big|_{\mathcal{K}} = \sum_{i=1}^{p+1} q_i^{\mathcal{K}}\,\psi_i^{\mathcal{K}}$,
+а тестовая функция $v = \psi_j^{\mathcal{K}}$. Тогда локальная матрица:
+\begin{equation}
+    A_{ji}^{\mathrm{vol},\mathcal{K}}
+    = \int_{\mathcal{K}} \Bigl(
+        \lambda\,\psi_i'\,\psi_j'
+        + \beta\,\psi_i'\,\psi_j
+        + \gamma\,\psi_i\,\psi_j
+      \Bigr) \dd x,
+    \label{eq:A_vol}
+\end{equation}
+а локальный вектор правой части:
+\begin{equation}
+    F_j^{\mathrm{vol},\mathcal{K}}
+    = \int_{\mathcal{K}} f\,\psi_j \dd x.
+    \label{eq:F_vol}
+\end{equation}
+
+\subsection{Локальные матрицы (внутренние узлы)}
+
+Для внутренней грани $f = \{x_f\} = \partial\mathcal{K}_1 \cap \partial\mathcal{K}_2$
+локальная матрица $A_f$ имеет блочную структуру $2\times 2$
+(строки~--- тестовая ячейка, столбцы~--- пробная; все значения и производные
+вычисляются в точке $x_f$):
+\begin{equation}
+    A_f =
+    \begin{bmatrix}
+        A_f^{\mathcal{K}_1\mathcal{K}_1} & A_f^{\mathcal{K}_1\mathcal{K}_2} \\
+        A_f^{\mathcal{K}_2\mathcal{K}_1} & A_f^{\mathcal{K}_2\mathcal{K}_2}
+    \end{bmatrix}
+    = A_f^{{\mathrm{cons},1}} + A_f^{{\mathrm{cons},2}} + A_f^{\mathrm{pen}}
+    + A_f^{\mathrm{conv}},
+    \label{eq:A_if_block}
+\end{equation}
+
+\paragraph{Первое слагаемое согласованности:}
+\begin{align}
+    \bigl(A_f^{{\mathrm{cons},1},\mathcal{K}_1\,\mathcal{K}_1}\bigr)_{ji}
+    &= -\frac{\lambda_L}{2}\, (\psi_i^{\mathcal{K}_1})'\, \psi_j^{\mathcal{K}_1},
+    &
+    \bigl(A_f^{{\mathrm{cons},1},\mathcal{K}_2\,\mathcal{K}_1}\bigr)_{ji}
+    &= +\frac{\lambda_L}{2}\, (\psi_i^{\mathcal{K}_1})'\, \psi_j^{\mathcal{K}_2},
+    \\
+    \bigl(A_f^{{\mathrm{cons},1},\mathcal{K}_1\,\mathcal{K}_2}\bigr)_{ji}
+    &= -\frac{\lambda_R}{2}\, (\psi_i^{\mathcal{K}_2})'\, \psi_j^{\mathcal{K}_1},
+    &
+    \bigl(A_f^{{\mathrm{cons},1},\mathcal{K}_2\,\mathcal{K}_2}\bigr)_{ji}
+    &= +\frac{\lambda_R}{2}\, (\psi_i^{\mathcal{K}_2})'\, \psi_j^{\mathcal{K}_2}.
+\end{align}
+
+\paragraph{Второе слагаемое согласованности:}
+\begin{align}
+    \bigl(A_f^{{\mathrm{cons},2},\mathcal{K}_1\,\mathcal{K}_1}\bigr)_{ji}
+    &= -\frac{\lambda_L}{2}\, \psi_i^{\mathcal{K}_1}\, (\psi_j^{\mathcal{K}_1})',
+    &
+    \bigl(A_f^{{\mathrm{cons},2},\mathcal{K}_2\,\mathcal{K}_1}\bigr)_{ji}
+    &= -\frac{\lambda_L}{2}\, \psi_i^{\mathcal{K}_1}\, (\psi_j^{\mathcal{K}_2})',
+    \\
+    \bigl(A_f^{{\mathrm{cons},2},\mathcal{K}_1\,\mathcal{K}_2}\bigr)_{ji}
+    &= +\frac{\lambda_R}{2}\, \psi_i^{\mathcal{K}_2}\, (\psi_j^{\mathcal{K}_1})',
+    &
+    \bigl(A_f^{{\mathrm{cons},2},\mathcal{K}_2\,\mathcal{K}_2}\bigr)_{ji}
+    &= +\frac{\lambda_R}{2}\, \psi_i^{\mathcal{K}_2}\, (\psi_j^{\mathcal{K}_2})'.
+\end{align}
+
+\paragraph{Штраф:}
+\begin{align}
+    \bigl(A_f^{\mathrm{pen},\mathcal{K}_1\,\mathcal{K}_1}\bigr)_{ji}
+    &= +\lambda_f\,\frac{\mu_f}{h_f}\, \psi_i^{\mathcal{K}_1}\, \psi_j^{\mathcal{K}_1},
+    &
+    \bigl(A_f^{\mathrm{pen},\mathcal{K}_2\,\mathcal{K}_1}\bigr)_{ji}
+    &= -\lambda_f\,\frac{\mu_f}{h_f}\, \psi_i^{\mathcal{K}_1}\, \psi_j^{\mathcal{K}_2},
+    \\
+    \bigl(A_f^{\mathrm{pen},\mathcal{K}_1\,\mathcal{K}_2}\bigr)_{ji}
+    &= -\lambda_f\,\frac{\mu_f}{h_f}\, \psi_i^{\mathcal{K}_2}\, \psi_j^{\mathcal{K}_1},
+    &
+    \bigl(A_f^{\mathrm{pen},\mathcal{K}_2\,\mathcal{K}_2}\bigr)_{ji}
+    &= +\lambda_f\,\frac{\mu_f}{h_f}\, \psi_i^{\mathcal{K}_2}\, \psi_j^{\mathcal{K}_2}.
+\end{align}
+
+\paragraph{Конвекция (upwind):}
+При $\beta(x_f)>0$ ненулевыми являются блоки
+\begin{align}
+    \bigl(A_f^{\mathrm{conv},\mathcal{K}_2\,\mathcal{K}_1}\bigr)_{ji}
+    &= -\beta(x_f)\,\psi_i^{\mathcal{K}_1}\,\psi_j^{\mathcal{K}_2},
+    &
+    \bigl(A_f^{\mathrm{conv},\mathcal{K}_2\,\mathcal{K}_2}\bigr)_{ji}
+    &= +\beta(x_f)\,\psi_i^{\mathcal{K}_2}\,\psi_j^{\mathcal{K}_2}.
+\end{align}
+При $\beta(x_f)<0$ ненулевыми являются блоки
+\begin{align}
+    \bigl(A_f^{\mathrm{conv},\mathcal{K}_1\,\mathcal{K}_1}\bigr)_{ji}
+    &= -\beta(x_f)\,\psi_i^{\mathcal{K}_1}\,\psi_j^{\mathcal{K}_1},
+    &
+    \bigl(A_f^{\mathrm{conv},\mathcal{K}_1\,\mathcal{K}_2}\bigr)_{ji}
+    &= +\beta(x_f)\,\psi_i^{\mathcal{K}_2}\,\psi_j^{\mathcal{K}_1}.
+\end{align}
+\begin{remark}
+    Эти блоки соответствуют сильной DG-форме: при $\beta>0$ коррекция
+    действует на тестовую функцию в правой ячейке, а при $\beta<0$~---
+    в левой. Объёмный член
+    $\int_{\mathcal K}\beta\,u_h'v\,\dd x$ здесь не интегрируется по частям.
+\end{remark}
+
+\subsection{Локальные матрицы (граничные узлы Дирихле)}
+
+\paragraph{Блоки матрицы $A^{\GammaD,\mathcal{K}}$:}
+\begin{equation}
+    A_{ji}^{\GammaD,\mathcal{K}}
+    = \lambda\Bigl(
+        -(\psi_i^{\mathcal{K}})'\, n\, \psi_j^{\mathcal{K}}
+        - \psi_i^{\mathcal{K}}\, (\psi_j^{\mathcal{K}})'\, n
+        + \frac{\mu}{h_\mathcal K}\, \psi_i^{\mathcal{K}}\, \psi_j^{\mathcal{K}}
+      \Bigr)(x_f)
+    \\
+    - \bigl(\beta(x_f)\,n\bigr)^{-}\, \psi_i^{\mathcal{K}}(x_f)\, \psi_j^{\mathcal{K}}(x_f).
+    \label{eq:A_D}
+\end{equation}
+
+\paragraph{Блоки правой части $F^{\GammaD,\mathcal{K}}$:}
+\begin{equation}
+    F_j^{\GammaD,\mathcal{K}}
+    = \lambda\Bigl(
+        -g_D\, (\psi_j^{\mathcal{K}})'\, n
+        + \frac{\mu}{h_\mathcal K}\, g_D\, \psi_j^{\mathcal{K}}
+      \Bigr)(x_f)
+    - \bigl(\beta(x_f)\,n\bigr)^{-}\, g_D(x_f)\, \psi_j^{\mathcal{K}}(x_f).
+    \label{eq:F_D}
+\end{equation}
+
+
+% ============================================================
+\section{Сборка глобальной СЛАУ}
+% ============================================================
+
+Дискретная задача сводится к системе линейных алгебраических уравнений
+\begin{equation}
+    A\,\vec{q} = \vec{F},
+    \label{eq:SLAE}
+\end{equation}
+где $\vec{q}$~--- вектор коэффициентов разложения $u_h$ по базису,
+$A$~--- глобальная блочная матрица с блоками
+$A^{\mathcal{K}_i\mathcal{K}_j}$, $\vec{F}$~--- правая часть.
+
+Ключевое свойство одномерного случая: блок $A^{\mathcal{K}_i\mathcal{K}_j}$
+ненулевой только при $j \in \{i-1,\, i,\, i+1\}$, поскольку ячейки
+$\mathcal{K}_i$ и $\mathcal{K}_j$ связаны только через общий узел. Поэтому
+\textbf{глобальная матрица в 1D имеет блочно-трёхдиагональную структуру}.
+
+\subsection*{Алгоритм сборки}
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Цикл по ячейкам} $\mathcal{K} \in \tau_h$:
+    \[
+        A^{\mathcal{K}\mathcal{K}} \mathrel{+}= A^{\mathrm{vol},\mathcal{K}},
+        \qquad
+        F^{\mathcal{K}} \mathrel{+}= F^{\mathrm{vol},\mathcal{K}}.
+    \]
+
+    \item \textbf{Цикл по внутренним узлам} $f \in \GammaZ$,
+          $f = \partial\mathcal{K}_1 \cap \partial\mathcal{K}_2$:
+    \[
+        A^{\mathcal{K}_m\mathcal{K}_n} \mathrel{+}=
+        A_f^{{\mathrm{cons},1},\mathcal{K}_m\mathcal{K}_n}
+        + A_f^{{\mathrm{cons},2},\mathcal{K}_m\mathcal{K}_n}
+        + A_f^{\mathrm{pen},\mathcal{K}_m\mathcal{K}_n}
+        + A_f^{\mathrm{conv},\mathcal{K}_m\mathcal{K}_n},
+        \qquad m,n \in \{1,2\}.
+    \]
+
+    \item \textbf{Цикл по граничным узлам Дирихле} $f \in \GammaD$,
+          $f = \partial\mathcal{K} \cap \partial\Omega$:
+    \[
+        A^{\mathcal{K}\mathcal{K}} \mathrel{+}= A^{\GammaD,\mathcal{K}},
+        \qquad
+        F^{\mathcal{K}} \mathrel{+}= F^{\GammaD,\mathcal{K}}.
+    \]
+\end{enumerate}
+
+\begin{remark}
+    Объёмные интегралы вычисляются квадратурными формулами Гаусса--Лежандра
+    на отрезках; слагаемые от граней в 1D квадратур не требуют~--- они
+    вычисляются точно как значения полиномов и их производных в узлах сетки.
+\end{remark}
+
+\end{document}
